@@ -10,3 +10,13 @@
 - Real JSONL model IDs use short form (`claude-opus-4-6`) not dated form (`claude-opus-4-6-20250320`). Constants.modelDisplayNames keys updated accordingly.
 - Some JSONL entries have model `<synthetic>` — these are non-standard entries. The parser handles them correctly by falling through to the raw model ID string.
 - Verified parser against real data: 3325 assistant messages found in 7-day window across all projects.
+
+## Polish
+
+### From verification 2026-03-24
+- TECH_PLAN Constants example uses date-suffixed model IDs but code correctly uses shorter form. TECH_PLAN is stale on this point.
+- Real JSONL usage objects contain additional fields (`service_tier`, `inference_geo`, ephemeral cache fields) not captured. Safely ignored but may be useful later.
+- `ContentView.swift` has placeholder UI — expected since P0-3/P0-4 handle the full UI.
+- `UsageViewModel.swift` imports `SwiftUI` but only needs `Observation` framework.
+- Model display name lookup uses exact string match. Consider prefix-based matching as fallback for versioned model IDs.
+- `JSONLParser.parseFile` loads entire file into memory. Consider streaming reads for very large files (mitigated by mod-date pre-filtering).

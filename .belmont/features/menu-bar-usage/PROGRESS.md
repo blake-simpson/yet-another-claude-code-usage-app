@@ -7,9 +7,11 @@
 
 ## Milestones
 
-### ✅ M1: App Shell and Data Layer
+### ⬜ M1: App Shell and Data Layer
 - [x] P0-1: Project Setup
 - [x] P0-2: Usage Data Fetching
+- [ ] P1-M1-FWLUP-1: Deduplicate JSONL messages by message ID
+- [ ] P1-M1-FWLUP-2: Throw noUsageData error when no data found
 
 ### ⬜ M2: Dropdown UI (depends: M1)
 - [ ] P0-3: Dropdown UI — Loading State
