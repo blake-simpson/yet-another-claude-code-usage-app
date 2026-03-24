@@ -90,7 +90,7 @@ The `/usage` command in interactive Claude Code likely calls Anthropic's servers
 
 ## Tasks
 
-### P0-1: Project Setup
+### P0-1: Project Setup ✅
 **Severity**: CRITICAL
 
 **Task Description**:
@@ -109,7 +109,7 @@ Create the project scaffold with the appropriate framework (determined in tech-p
 - App launches and shows an icon in the menu bar
 - No dock icon appears
 
-### P0-2: Usage Data Fetching
+### P0-2: Usage Data Fetching ✅
 **Severity**: CRITICAL
 
 **Task Description**:

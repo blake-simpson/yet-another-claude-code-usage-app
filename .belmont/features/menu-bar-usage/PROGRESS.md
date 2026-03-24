@@ -1,15 +1,15 @@
 # Progress: Menu Bar Usage Viewer
 
-## Status: 🔴 Not Started
+## Status: 🟡 In Progress
 
 ## PRD Reference
 .belmont/features/menu-bar-usage/PRD.md
 
 ## Milestones
 
-### ⬜ M1: App Shell and Data Layer
-- [ ] P0-1: Project Setup
-- [ ] P0-2: Usage Data Fetching
+### ✅ M1: App Shell and Data Layer
+- [x] P0-1: Project Setup
+- [x] P0-2: Usage Data Fetching
 
 ### ⬜ M2: Dropdown UI (depends: M1)
 - [ ] P0-3: Dropdown UI — Loading State
@@ -35,4 +35,3 @@
 7. Tech stack deferred to tech-plan
 
 ## Blockers
-- Data source investigation needed in tech-plan (how to get /usage equivalent data)
