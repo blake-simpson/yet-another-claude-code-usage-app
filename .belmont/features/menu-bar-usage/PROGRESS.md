@@ -1,6 +1,6 @@
 # Progress: Menu Bar Usage Viewer
 
-## Status: 🟡 In Progress
+## Status: ✅ Complete
 
 ## PRD Reference
 .belmont/features/menu-bar-usage/PRD.md
@@ -28,10 +28,10 @@
 - [x] P2-3: Rate Limit Data Model
 - [x] P2-M4-FWLUP-1: Fix AnthropicAPIClientTests compilation errors
 
-### ⬜ M5: Progress Bar UI Redesign (depends: M4)
-- [ ] P2-4: Progress Bar UI Component
-- [ ] P2-5: Redesign ContentView with Rate Limit Layout
-- [ ] P2-6: Remove Old JSONL Token-Counting Code
+### ✅ M5: Progress Bar UI Redesign (depends: M4)
+- [x] P2-4: Progress Bar UI Component
+- [x] P2-5: Redesign ContentView with Rate Limit Layout
+- [x] P2-6: Remove Old JSONL Token-Counting Code
 
 
 ## Session History

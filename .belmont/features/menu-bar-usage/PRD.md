@@ -402,7 +402,7 @@ Unwrap the optional before asserting. Use force-unwrap after the preceding `XCTA
 
 ---
 
-### P2-4: Progress Bar UI Component
+### P2-4: Progress Bar UI Component ✅
 **Severity**: HIGH
 
 **Task Description**:
@@ -429,7 +429,7 @@ Create a `RateLimitBarView` that renders:
 3. Reset time is formatted correctly with timezone
 4. Layout matches the `/usage` visual style
 
-### P2-5: Redesign ContentView with Rate Limit Layout
+### P2-5: Redesign ContentView with Rate Limit Layout ✅
 **Severity**: HIGH
 
 **Task Description**:
@@ -455,7 +455,7 @@ Update `UsageDataView` (or replace it) to:
 3. Loading and error states still work correctly
 4. Quit button still present and functional
 
-### P2-6: Remove Old JSONL Token-Counting Code
+### P2-6: Remove Old JSONL Token-Counting Code ✅
 **Severity**: MEDIUM
 
 **Task Description**:

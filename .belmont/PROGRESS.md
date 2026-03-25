@@ -1,12 +1,12 @@
 # Progress: Claude Code Usage Menu Bar App
 
-## Status: 🟡 In Progress
+## Status: ✅ Complete
 
 ## Features
 
 | Feature | Slug | Status | Milestones | Tasks | Blockers |
 |---------|------|--------|------------|-------|----------|
-| Menu Bar Usage Viewer | menu-bar-usage | 🟡 In Progress | 4/5 | 14/17 | None |
+| Menu Bar Usage Viewer | menu-bar-usage | ✅ Complete | 5/5 | 17/17 | None |
 
 ## Recent Activity
 | Date | Feature | Activity |
@@ -25,3 +25,5 @@
 | 2026-03-25 | menu-bar-usage | M4 verification: 1 Critical (test compilation errors in AnthropicAPIClientTests), 1 Warning (redundant HTTP status handling). M4 reopened with 2 FWLUPs. |
 | 2026-03-25 | menu-bar-usage | P2-M4-FWLUP-1: Fixed AnthropicAPIClientTests compilation errors (optional unwrap). M4 complete. |
 | 2026-03-25 | menu-bar-usage | Re-verification after FWLUP-1 fix: ALL PASSED. Build passes, test fix correct, no new issues. M4 verified complete. |
+| 2026-03-25 | menu-bar-usage | M5 (Progress Bar UI Redesign) completed: RateLimitBarView component, ContentView redesigned with progress bars, old JSONL code removed (719 lines deleted). All milestones complete. |
+| 2026-03-25 | menu-bar-usage | Final verification (all milestones): ALL PASSED. 16/16 acceptance criteria met, build passes, code review approved. No critical or warning issues. 4 polish items recorded in NOTES.md. Feature complete. |

@@ -44,3 +44,9 @@
 - ContentView.swift:56 — Unnecessary HStack wrapper around a single Text view for percentage display.
 - JSONLParserTests.swift:297 — Redundant Equatable conformance for JSONLParserError; Swift enums without associated values are auto-Equatable.
 - AnthropicAPIClient.swift:63-67 — Non-5xx, non-401, non-429 status codes (e.g. 400, 403) are reported as "server errors" which is slightly misleading (partially addressed by FWLUP-2).
+
+### From final verification 2026-03-25 (all milestones)
+- `UsageViewModel.swift` imports `SwiftUI` but only needs `import Observation` (SwiftUI re-exports it, so no functional issue)
+- `RateLimitBarView` has no spending display for overage windows ("$X / $Y spent") — PRD mentions this but API headers may not provide spending data
+- `AnthropicAPIClient` unknown-window discovery loop is silent — PRD suggests logging unknown headers for debugging
+- `swift test` still requires full Xcode; tests are syntactically correct but cannot run with Command Line Tools only
