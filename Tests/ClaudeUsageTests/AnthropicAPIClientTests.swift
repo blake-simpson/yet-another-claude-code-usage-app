@@ -18,13 +18,13 @@ final class AnthropicAPIClientTests: XCTestCase {
         let sessionWindow = data.windows.first { $0.windowType == .session }
         XCTAssertNotNil(sessionWindow)
         XCTAssertEqual(sessionWindow?.displayName, "Current session")
-        XCTAssertEqual(sessionWindow?.utilization, 39.0, accuracy: 0.01)
+        XCTAssertEqual(sessionWindow!.utilization, 39.0, accuracy: 0.01)
         XCTAssertEqual(sessionWindow?.resetsAt, Date(timeIntervalSince1970: 1711800000))
 
         let weeklyWindow = data.windows.first { $0.windowType == .weekly }
         XCTAssertNotNil(weeklyWindow)
         XCTAssertEqual(weeklyWindow?.displayName, "Current week (all models)")
-        XCTAssertEqual(weeklyWindow?.utilization, 12.0, accuracy: 0.01)
+        XCTAssertEqual(weeklyWindow!.utilization, 12.0, accuracy: 0.01)
         XCTAssertEqual(weeklyWindow?.resetsAt, Date(timeIntervalSince1970: 1712300000))
 
         XCTAssertEqual(data.status, .allowed)
@@ -45,7 +45,7 @@ final class AnthropicAPIClientTests: XCTestCase {
         let overageWindow = data.windows.first { $0.windowType == .overage }
         XCTAssertNotNil(overageWindow)
         XCTAssertEqual(overageWindow?.displayName, "Extra usage")
-        XCTAssertEqual(overageWindow?.utilization, 100.0, accuracy: 0.01)
+        XCTAssertEqual(overageWindow!.utilization, 100.0, accuracy: 0.01)
 
         XCTAssertEqual(data.status, .allowedWarning)
     }
@@ -68,7 +68,7 @@ final class AnthropicAPIClientTests: XCTestCase {
         let data = AnthropicAPIClient.parseRateLimitHeaders(headers)
 
         XCTAssertEqual(data.windows.count, 1)
-        XCTAssertEqual(data.windows.first?.utilization, 50.0, accuracy: 0.01)
+        XCTAssertEqual(data.windows.first!.utilization, 50.0, accuracy: 0.01)
     }
 
     func testParseRateLimitHeaders_overageDisabledReason() {
@@ -91,7 +91,7 @@ final class AnthropicAPIClientTests: XCTestCase {
         let otherWindow = data.windows.first { $0.windowType == .other }
         XCTAssertNotNil(otherWindow)
         XCTAssertEqual(otherWindow?.displayName, "sonnet")
-        XCTAssertEqual(otherWindow?.utilization, 75.0, accuracy: 0.01)
+        XCTAssertEqual(otherWindow!.utilization, 75.0, accuracy: 0.01)
     }
 
     func testAPIErrorDescriptions() {
