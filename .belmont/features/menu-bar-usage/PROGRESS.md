@@ -1,6 +1,6 @@
 # Progress: Menu Bar Usage Viewer
 
-## Status: ✅ Complete
+## Status: 🟡 In Progress
 
 ## PRD Reference
 .belmont/features/menu-bar-usage/PRD.md
@@ -22,16 +22,18 @@
 - [x] P1-7: Polish and Edge Cases
 - [x] P1-8: Build and Distribution
 
-### ✅ M4: Keychain Auth & Rate Limit API (depends: M3)
+### ⬜ M4: Keychain Auth & Rate Limit API (depends: M3)
 - [x] P2-1: Read OAuth Token from macOS Keychain
 - [x] P2-2: API Call and Header Parsing
 - [x] P2-3: Rate Limit Data Model
 - [x] P2-M4-FWLUP-1: Fix AnthropicAPIClientTests compilation errors
+- [ ] P2-M4-FWLUP-2: Fix API Authentication Header
 
-### ✅ M5: Progress Bar UI Redesign (depends: M4)
+### ⬜ M5: Progress Bar UI Redesign (depends: M4)
 - [x] P2-4: Progress Bar UI Component
 - [x] P2-5: Redesign ContentView with Rate Limit Layout
 - [x] P2-6: Remove Old JSONL Token-Counting Code
+- [ ] P2-M5-FWLUP-1: Center Loading Spinner in Popover
 
 
 ## Session History
@@ -52,6 +54,7 @@
 10. Minimal Haiku API call (max_tokens=1) to fetch rate limit headers cheaply
 11. Replace raw token counts with /usage-style percentage progress bars
 12. Display all available rate limit windows from headers (5h, 7d, overage, any extras)
+13. OAuth token must use `x-api-key` header, NOT `Authorization: Bearer` (Bearer returns 401 "OAuth authentication is currently not supported")
 
 ## Blockers
 None

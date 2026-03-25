@@ -50,3 +50,8 @@
 - `RateLimitBarView` has no spending display for overage windows ("$X / $Y spent") — PRD mentions this but API headers may not provide spending data
 - `AnthropicAPIClient` unknown-window discovery loop is silent — PRD suggests logging unknown headers for debugging
 - `swift test` still requires full Xcode; tests are syntactically correct but cannot run with Command Line Tools only
+
+### From user-triggered verification 2026-03-25
+- `AnthropicAPIClient.swift:63-67` — Redundant `if httpResponse.statusCode >= 500` check in `default` branch; both paths throw same `.serverError`. Simplify to just the `default` case.
+- `KeychainReader.swift:54-58` — Unnecessary Data->String->Data round trip for JSON parsing. Could parse `data` directly with `JSONSerialization.jsonObject(with: data)`.
+- `ContentView.swift:46-59` — `ErrorView` inherits `.leading` alignment from parent VStack; should also get `.frame(maxWidth: .infinity)` for centering (related to FWLUP but lower priority than spinner).

@@ -106,6 +106,7 @@ struct KeychainReader {
 - JSON structure: `{"claudeAiOauth":{"accessToken":"<token>"}}`
 - Error mapping: `errSecItemNotFound` -> `.itemNotFound`, `errSecAuthFailed`/`errSecInteractionNotAllowed` -> `.accessDenied`
 - No account name filter needed (only one entry per service)
+- **IMPORTANT**: The OAuth token (`sk-ant-oat01-...`) must be passed via `x-api-key` header, NOT `Authorization: Bearer`. The `Bearer` approach returns HTTP 401 "OAuth authentication is currently not supported."
 
 ---
 
@@ -122,7 +123,7 @@ struct AnthropicAPIClient {
     func fetchRateLimits() async throws -> RateLimitData {
         // 1. Build URLRequest
         //    - Method: POST
-        //    - Headers: Authorization: Bearer <token>,
+        //    - Headers: x-api-key: <token>,
         //               anthropic-version: 2023-06-01,
         //               Content-Type: application/json
         //    - Body: {"model":"claude-haiku-4-5-20251001","max_tokens":1,
@@ -398,6 +399,9 @@ enum Constants {
 | Endpoint | Method | Purpose | Tasks |
 |----------|--------|---------|-------|
 | `POST /v1/messages` | POST | Minimal API call to retrieve rate limit headers | P2-2 |
+
+### Authentication
+The OAuth token from Keychain must be passed as `x-api-key` header (NOT `Authorization: Bearer`).
 
 ### Request Format
 ```json
