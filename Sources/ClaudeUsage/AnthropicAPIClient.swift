@@ -29,7 +29,7 @@ struct AnthropicAPIClient {
     func fetchRateLimits() async throws -> RateLimitData {
         var request = URLRequest(url: Constants.anthropicAPIURL)
         request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(token, forHTTPHeaderField: "x-api-key")
         request.setValue(Constants.anthropicVersion, forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
