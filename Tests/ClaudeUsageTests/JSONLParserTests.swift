@@ -167,6 +167,130 @@ final class JSONLParserTests: XCTestCase {
         XCTAssertNil(messages[0].usage.cacheCreationInputTokens)
         XCTAssertNil(messages[0].usage.cacheReadInputTokens)
     }
+    // MARK: - Deduplication by Message ID
+
+    func testParseRecentSessions_deduplicatesByMessageID_keepsStopReasonEntry() throws {
+        let projectDir = tempDir.appendingPathComponent("test-project")
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timestamp = formatter.string(from: Date())
+
+        // Same message ID, first without stop_reason (streaming chunk), second with stop_reason (final)
+        let lines = """
+        {"type":"assistant","message":{"id":"msg_123","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":30}},"timestamp":"\(timestamp)"}
+        {"type":"assistant","message":{"id":"msg_123","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":50},"stop_reason":"end_turn"},"timestamp":"\(timestamp)"}
+        """
+
+        let fileURL = projectDir.appendingPathComponent("session.jsonl")
+        try lines.write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let parser = JSONLParser(claudeDir: tempDir)
+        let messages = try parser.parseRecentSessions()
+
+        XCTAssertEqual(messages.count, 1)
+        XCTAssertEqual(messages[0].usage.outputTokens, 50)
+    }
+
+    func testParseRecentSessions_deduplicatesByMessageID_keepsLastWhenNoStopReason() throws {
+        let projectDir = tempDir.appendingPathComponent("test-project")
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timestamp = formatter.string(from: Date())
+
+        // Same message ID, neither has stop_reason — keep the last occurrence
+        let lines = """
+        {"type":"assistant","message":{"id":"msg_456","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":20}},"timestamp":"\(timestamp)"}
+        {"type":"assistant","message":{"id":"msg_456","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":40}},"timestamp":"\(timestamp)"}
+        {"type":"assistant","message":{"id":"msg_456","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":60}},"timestamp":"\(timestamp)"}
+        """
+
+        let fileURL = projectDir.appendingPathComponent("session.jsonl")
+        try lines.write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let parser = JSONLParser(claudeDir: tempDir)
+        let messages = try parser.parseRecentSessions()
+
+        XCTAssertEqual(messages.count, 1)
+        XCTAssertEqual(messages[0].usage.outputTokens, 60)
+    }
+
+    func testParseRecentSessions_deduplication_differentIDsKeptSeparately() throws {
+        let projectDir = tempDir.appendingPathComponent("test-project")
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timestamp = formatter.string(from: Date())
+
+        // Two different message IDs — both should be kept
+        let lines = """
+        {"type":"assistant","message":{"id":"msg_aaa","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":50},"stop_reason":"end_turn"},"timestamp":"\(timestamp)"}
+        {"type":"assistant","message":{"id":"msg_bbb","model":"claude-opus-4-6","usage":{"input_tokens":200,"output_tokens":100},"stop_reason":"tool_use"},"timestamp":"\(timestamp)"}
+        """
+
+        let fileURL = projectDir.appendingPathComponent("session.jsonl")
+        try lines.write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let parser = JSONLParser(claudeDir: tempDir)
+        let messages = try parser.parseRecentSessions()
+
+        XCTAssertEqual(messages.count, 2)
+        let totalOutput = messages.reduce(0) { $0 + $1.usage.outputTokens }
+        XCTAssertEqual(totalOutput, 150)
+    }
+
+    func testParseRecentSessions_deduplication_stopReasonPreferredOverLaterChunk() throws {
+        let projectDir = tempDir.appendingPathComponent("test-project")
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timestamp = formatter.string(from: Date())
+
+        // stop_reason entry appears first, then another chunk without stop_reason appears later
+        // The entry with stop_reason should be kept
+        let lines = """
+        {"type":"assistant","message":{"id":"msg_xyz","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":50},"stop_reason":"end_turn"},"timestamp":"\(timestamp)"}
+        {"type":"assistant","message":{"id":"msg_xyz","model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":30}},"timestamp":"\(timestamp)"}
+        """
+
+        let fileURL = projectDir.appendingPathComponent("session.jsonl")
+        try lines.write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let parser = JSONLParser(claudeDir: tempDir)
+        let messages = try parser.parseRecentSessions()
+
+        XCTAssertEqual(messages.count, 1)
+        // The stop_reason entry (output_tokens=50) should be kept, not the later chunk without stop_reason
+        XCTAssertEqual(messages[0].usage.outputTokens, 50)
+    }
+
+    func testParseRecentSessions_messagesWithoutID_notDeduplicated() throws {
+        let projectDir = tempDir.appendingPathComponent("test-project")
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timestamp = formatter.string(from: Date())
+
+        // Messages without an "id" field should all be kept
+        let lines = """
+        {"type":"assistant","message":{"model":"claude-opus-4-6","usage":{"input_tokens":100,"output_tokens":50}},"timestamp":"\(timestamp)"}
+        {"type":"assistant","message":{"model":"claude-opus-4-6","usage":{"input_tokens":200,"output_tokens":100}},"timestamp":"\(timestamp)"}
+        """
+
+        let fileURL = projectDir.appendingPathComponent("session.jsonl")
+        try lines.write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let parser = JSONLParser(claudeDir: tempDir)
+        let messages = try parser.parseRecentSessions()
+
+        XCTAssertEqual(messages.count, 2)
+    }
 }
 
 // Make JSONLParserError Equatable for test assertions

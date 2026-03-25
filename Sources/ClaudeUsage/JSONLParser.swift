@@ -8,8 +8,17 @@ struct JSONLLine: Decodable {
     let timestamp: String?
 
     struct MessagePayload: Decodable {
+        let id: String?
         let model: String?
         let usage: TokenUsage?
+        let stopReason: String?
+
+        enum CodingKeys: String, CodingKey {
+            case id
+            case model
+            case usage
+            case stopReason = "stop_reason"
+        }
     }
 }
 
@@ -103,14 +112,18 @@ struct JSONLParser {
         decoder: JSONDecoder,
         isoFormatter: ISO8601DateFormatter
     ) -> [SessionMessage] {
-        var messages: [SessionMessage] = []
-
         guard let data = try? Data(contentsOf: fileURL),
               let content = String(data: data, encoding: .utf8) else {
-            return messages
+            return []
         }
 
         let lines = content.components(separatedBy: .newlines)
+
+        // Track best entry per message ID for deduplication.
+        // Key: message ID, Value: (SessionMessage, hasStopReason)
+        var bestByID: [String: (message: SessionMessage, hasStopReason: Bool)] = [:]
+        // Messages without an ID are kept as-is (no deduplication possible).
+        var messagesWithoutID: [SessionMessage] = []
 
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -139,9 +152,24 @@ struct JSONLParser {
                 timestamp: timestamp,
                 usage: usage
             )
-            messages.append(sessionMessage)
+
+            guard let messageID = messagePayload.id else {
+                messagesWithoutID.append(sessionMessage)
+                continue
+            }
+
+            let hasStopReason = messagePayload.stopReason != nil
+
+            if let existing = bestByID[messageID] {
+                // Prefer the entry with a stop_reason; if both or neither have one, keep the later entry
+                if hasStopReason || !existing.hasStopReason {
+                    bestByID[messageID] = (sessionMessage, hasStopReason)
+                }
+            } else {
+                bestByID[messageID] = (sessionMessage, hasStopReason)
+            }
         }
 
-        return messages
+        return bestByID.values.map(\.message) + messagesWithoutID
     }
 }
