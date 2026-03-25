@@ -1,26 +1,26 @@
 # Progress: Menu Bar Usage Viewer
 
-## Status: 🟡 In Progress
+## Status: ✅ Complete
 
 ## PRD Reference
 .belmont/features/menu-bar-usage/PRD.md
 
 ## Milestones
 
-### ⬜ M1: App Shell and Data Layer
+### ✅ M1: App Shell and Data Layer
 - [x] P0-1: Project Setup
 - [x] P0-2: Usage Data Fetching
-- [ ] P1-M1-FWLUP-1: Deduplicate JSONL messages by message ID
+- [x] P1-M1-FWLUP-1: Deduplicate JSONL messages by message ID
 
-### ⬜ M2: Dropdown UI (depends: M1)
-- [ ] P0-3: Dropdown UI — Loading State
-- [ ] P0-4: Dropdown UI — Usage Data Display
-- [ ] P0-5: Dropdown UI — Error State
-- [ ] P0-6: Quit Functionality
+### ✅ M2: Dropdown UI (depends: M1)
+- [x] P0-3: Dropdown UI — Loading State
+- [x] P0-4: Dropdown UI — Usage Data Display
+- [x] P0-5: Dropdown UI — Error State
+- [x] P0-6: Quit Functionality
 
-### ⬜ M3: Polish and Distribution (depends: M2)
-- [ ] P1-7: Polish and Edge Cases
-- [ ] P1-8: Build and Distribution
+### ✅ M3: Polish and Distribution (depends: M2)
+- [x] P1-7: Polish and Edge Cases
+- [x] P1-8: Build and Distribution
 
 ## Session History
 | Session | Date/Time | Context Used | Milestones Completed |
@@ -35,4 +35,8 @@
 6. Personal use only, single user, macOS Apple Silicon
 7. Tech stack deferred to tech-plan
 
+### ⬜ M4: Follow-ups
+- [ ] P2-FWLUP-2: Fix XCTest import for SPM command-line testing
+
 ## Blockers
+None

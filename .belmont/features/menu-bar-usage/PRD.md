@@ -129,7 +129,7 @@ Implement the data source based on tech-plan investigation (API call, local file
 - Error cases return meaningful error messages
 - Data matches what `/usage` shows in Claude Code
 
-### P0-3: Dropdown UI — Loading State
+### P0-3: Dropdown UI — Loading State ✅
 **Severity**: CRITICAL
 
 **Task Description**:
@@ -148,7 +148,7 @@ Create the dropdown/popover UI that appears on icon click. Show a spinner/loadin
 - A spinner is visible while data loads
 - Dropdown is positioned correctly below the icon
 
-### P0-4: Dropdown UI — Usage Data Display
+### P0-4: Dropdown UI — Usage Data Display ✅
 **Severity**: CRITICAL
 
 **Task Description**:
@@ -169,7 +169,7 @@ Display the usage data in a clean, readable format in the dropdown. Show all rel
 - Layout is clean and readable
 - Data replaces the spinner after loading
 
-### P0-5: Dropdown UI — Error State
+### P0-5: Dropdown UI — Error State ✅
 **Severity**: CRITICAL
 
 **Task Description**:
@@ -188,7 +188,7 @@ Show a user-friendly error message in the dropdown when data fetching fails. Inc
 - Error state is visually distinct from loading/data states
 - Dropdown remains functional (can be dismissed, Quit still works)
 
-### P0-6: Quit Functionality
+### P0-6: Quit Functionality ✅
 **Severity**: CRITICAL
 
 **Task Description**:
@@ -206,7 +206,7 @@ Add a clearly labeled "Quit" button/menu item at the bottom of the dropdown. Cli
 - Clicking Quit exits the app cleanly
 - Menu bar icon is removed after quitting
 
-### P1-7: Polish and Edge Cases
+### P1-7: Polish and Edge Cases ✅
 **Severity**: HIGH
 
 **Task Description**:
@@ -229,7 +229,7 @@ Handle edge cases and polish the overall experience.
 - App looks correct in both light and dark mode
 - Icon is clear and appropriate
 
-### P1-8: Build and Distribution
+### P1-8: Build and Distribution ✅
 **Severity**: HIGH
 
 **Task Description**:
@@ -248,7 +248,21 @@ Set up the build pipeline to produce a `.app` bundle (or equivalent) that can be
 - App launches correctly from the built artifact
 - No code signing warnings for local use
 
-### P1-M1-FWLUP-1: Deduplicate JSONL messages by message ID 🔵
+### P2-FWLUP-2: Fix XCTest import for SPM command-line testing
+**Severity**: LOW
+**Source**: implementation-agent (M3)
+
+**Task Description**:
+`swift test` fails because XCTest module cannot be found when running via SPM command line. Tests may need Xcode or SDK path configuration to run.
+
+**Solution**:
+Investigate whether Xcode Command Line Tools or SDK path needs to be configured for `swift test` to find XCTest. May need to set `SDKROOT` or use `xcodebuild test` instead.
+
+**Verification**:
+1. `swift test` runs successfully
+2. All existing tests pass
+
+### P1-M1-FWLUP-1: Deduplicate JSONL messages by message ID ✅
 **Severity**: CRITICAL
 **Source**: verification-agent
 

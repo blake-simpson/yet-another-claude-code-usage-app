@@ -1,5 +1,10 @@
 # Notes
 
+## 2026-03-25
+
+### Environment
+- `.belmont/` is a symlink in worktrees, so `git add .belmont/` fails with "beyond a symbolic link". Tracking file updates (PRD.md, PROGRESS.md) are saved to disk but cannot be included in worktree commits.
+
 ## 2026-03-24
 
 ### Environment
@@ -23,3 +28,11 @@
 - `UsageViewModel.swift` imports `SwiftUI` but only needs `Observation` framework.
 - Model display name lookup uses exact string match. Consider prefix-based matching as fallback for versioned model IDs.
 - `JSONLParser.parseFile` loads entire file into memory. Consider streaming reads for very large files (mitigated by mod-date pre-filtering).
+
+### From verification 2026-03-25
+- `UsageViewModel.loadUsage()` mutates `state` without `@MainActor` — works under Swift 5.9 but may warn under Swift 6 strict concurrency
+- `formatTokenCount` is a private method on `WindowUsageSection` — extract to shared utility if needed elsewhere
+- `ContentView` uses `let viewModel` instead of `@Bindable var viewModel` per tech plan — functionally equivalent for read-only observation
+- Tests cannot compile without full Xcode (pre-existing environment issue, not a code problem)
+- Consider "M" suffix formatting for million-level token counts
+- `totalTokens` excludes cache tokens — may need documentation or `totalAllTokens` property if confusing
