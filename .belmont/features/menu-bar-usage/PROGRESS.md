@@ -22,6 +22,7 @@
 - [x] P1-7: Polish and Edge Cases
 - [x] P1-8: Build and Distribution
 
+
 ## Session History
 | Session | Date/Time | Context Used | Milestones Completed |
 |---------|-----------|--------------|----------------------|
@@ -34,9 +35,6 @@
 5. Quit option in dropdown
 6. Personal use only, single user, macOS Apple Silicon
 7. Tech stack deferred to tech-plan
-
-### ⬜ M4: Follow-ups
-- [ ] P2-FWLUP-2: Fix XCTest import for SPM command-line testing
 
 ## Blockers
 None

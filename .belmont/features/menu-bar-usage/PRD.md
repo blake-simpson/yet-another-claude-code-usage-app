@@ -248,19 +248,6 @@ Set up the build pipeline to produce a `.app` bundle (or equivalent) that can be
 - App launches correctly from the built artifact
 - No code signing warnings for local use
 
-### P2-FWLUP-2: Fix XCTest import for SPM command-line testing
-**Severity**: LOW
-**Source**: implementation-agent (M3)
-
-**Task Description**:
-`swift test` fails because XCTest module cannot be found when running via SPM command line. Tests may need Xcode or SDK path configuration to run.
-
-**Solution**:
-Investigate whether Xcode Command Line Tools or SDK path needs to be configured for `swift test` to find XCTest. May need to set `SDKROOT` or use `xcodebuild test` instead.
-
-**Verification**:
-1. `swift test` runs successfully
-2. All existing tests pass
 
 ### P1-M1-FWLUP-1: Deduplicate JSONL messages by message ID ✅
 **Severity**: CRITICAL

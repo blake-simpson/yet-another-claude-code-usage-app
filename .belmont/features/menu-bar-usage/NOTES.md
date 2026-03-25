@@ -20,6 +20,7 @@
 
 ### Deferred from verification [2026-03-25]
 - P1-M1-FWLUP-2: Throw noUsageData error when no data found — when directory exists but contains no JSONL files, show "No usage data found" error instead of loaded state with zero values (UsageViewModel.loadUsage)
+- P2-FWLUP-2: Fix XCTest import for SPM command-line testing — `swift test` fails because XCTest module cannot be found via SPM CLI. May need `SDKROOT` or `xcodebuild test` instead.
 
 ### From verification 2026-03-24
 - TECH_PLAN Constants example uses date-suffixed model IDs but code correctly uses shorter form. TECH_PLAN is stale on this point.

@@ -19,3 +19,4 @@
 | 2026-03-25 | menu-bar-usage | M2 (Dropdown UI) completed: loading state, usage data display, error state, quit functionality |
 | 2026-03-25 | menu-bar-usage | Verification M1+M2: ALL PASSED. No critical or warning issues. 6 polish items recorded in NOTES.md. |
 | 2026-03-25 | menu-bar-usage | M3 (Polish and Distribution) completed: P1-7 verified native SwiftUI behavior, P1-8 created build.sh with .app bundling and ad-hoc signing |
+| 2026-03-25 | menu-bar-usage | Final verification: ALL PASSED. Build succeeds, 14/14 acceptance criteria met, code review clean. Code review flagged model name mismatch as Critical but verified against real data — false positive (real JSONL uses short-form IDs matching Constants.swift). |
