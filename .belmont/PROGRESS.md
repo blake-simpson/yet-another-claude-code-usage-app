@@ -6,7 +6,7 @@
 
 | Feature | Slug | Status | Milestones | Tasks | Blockers |
 |---------|------|--------|------------|-------|----------|
-| Menu Bar Usage Viewer | menu-bar-usage | 🟡 In Progress | 3/5 | 16/18 | None |
+| Menu Bar Usage Viewer | menu-bar-usage | 🟡 In Progress | 4/5 | 17/18 | None |
 
 ## Recent Activity
 | Date | Feature | Activity |
@@ -28,3 +28,5 @@
 | 2026-03-25 | menu-bar-usage | M5 (Progress Bar UI Redesign) completed: RateLimitBarView component, ContentView redesigned with progress bars, old JSONL code removed (719 lines deleted). All milestones complete. |
 | 2026-03-25 | menu-bar-usage | Final verification (all milestones): ALL PASSED. 16/16 acceptance criteria met, build passes, code review approved. No critical or warning issues. 4 polish items recorded in NOTES.md. Feature complete. |
 | 2026-03-25 | menu-bar-usage | User-triggered verification: CRITICAL — API auth broken (Bearer token returns 401, must use x-api-key header). Also: loading spinner not centered. M4 and M5 reopened with 2 FWLUPs. |
+| 2026-03-25 | menu-bar-usage | M4 completed: P2-M4-FWLUP-2 fixed API auth header (x-api-key instead of Bearer). |
+| 2026-03-25 | menu-bar-usage | Verification (post-auth-fix): ALL PASSED. 16/17 tasks verified, 1 pending (P2-M5-FWLUP-1). No critical or warning issues. Code review approved. |

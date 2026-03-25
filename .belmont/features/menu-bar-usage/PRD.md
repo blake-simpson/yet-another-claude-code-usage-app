@@ -479,7 +479,7 @@ Remove:
 2. No dead code or unused imports remain
 3. App still functions correctly end-to-end
 
-### P2-M4-FWLUP-2: Fix API Authentication Header 🔵
+### P2-M4-FWLUP-2: Fix API Authentication Header ✅
 **Severity**: CRITICAL
 **Source**: verification-agent, code-review-agent
 
@@ -507,18 +507,4 @@ The API authentication is broken. `AnthropicAPIClient.swift:32` uses `Authorizat
 2. Run the app — data loads successfully instead of showing "OAuth token expired" error
 3. Rate limit headers are returned and displayed as progress bars
 
-### P2-M5-FWLUP-1: Center Loading Spinner in Popover 🔵
-**Severity**: HIGH
-**Source**: verification-agent, code-review-agent
-
-**Task Description**:
-The loading spinner (`ProgressView`) is left-aligned in the popover because the parent `VStack` uses `alignment: .leading` (ContentView.swift:7). The spinner should be horizontally centered.
-
-**Solution**:
-Add `.frame(maxWidth: .infinity)` to the `ProgressView` in the `.loading` case to center it within the popover width. Also apply the same fix to the `ErrorView` in the `.error` case for consistency.
-
-**Verification**:
-1. Launch app and observe the loading spinner is horizontally centered
-2. Simulate an error and verify the error view is also centered
-3. Loaded state (progress bars) should remain left-aligned as designed
 

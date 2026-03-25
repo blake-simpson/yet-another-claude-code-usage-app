@@ -18,6 +18,9 @@
 
 ## Polish
 
+### Deferred from verification [2026-03-25] (M5 triage)
+- P2-M5-FWLUP-1: Center loading spinner in popover — ProgressView is left-aligned due to parent VStack alignment: .leading; add .frame(maxWidth: .infinity) to center (ContentView.swift)
+
 ### Deferred from verification [2026-03-25]
 - P1-M1-FWLUP-2: Throw noUsageData error when no data found — when directory exists but contains no JSONL files, show "No usage data found" error instead of loaded state with zero values (UsageViewModel.loadUsage)
 - P2-FWLUP-2: Fix XCTest import for SPM command-line testing — `swift test` fails because XCTest module cannot be found via SPM CLI. May need `SDKROOT` or `xcodebuild test` instead.
@@ -55,3 +58,8 @@
 - `AnthropicAPIClient.swift:63-67` — Redundant `if httpResponse.statusCode >= 500` check in `default` branch; both paths throw same `.serverError`. Simplify to just the `default` case.
 - `KeychainReader.swift:54-58` — Unnecessary Data->String->Data round trip for JSON parsing. Could parse `data` directly with `JSONSerialization.jsonObject(with: data)`.
 - `ContentView.swift:46-59` — `ErrorView` inherits `.leading` alignment from parent VStack; should also get `.frame(maxWidth: .infinity)` for centering (related to FWLUP but lower priority than spinner).
+
+### From verification 2026-03-25 (post-auth-fix)
+- `AnthropicAPIClient.swift` — Tech plan specifies logging unknown rate limit headers for debugging; no logging implemented. Consider adding `print` or `os_log` for unrecognized headers.
+- `RateLimitModels.swift` — `DateFormatter` created on every access of `resetDescription`; could be cached as a static property for marginal performance.
+- `AnthropicAPIClient.swift:120-121` — Overage utilization hardcoded to 100.0/0.0 based on status; won't pick up future overage utilization headers if API adds them.
