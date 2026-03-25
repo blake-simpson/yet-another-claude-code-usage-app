@@ -6,7 +6,7 @@
 
 | Feature | Slug | Status | Milestones | Tasks | Blockers |
 |---------|------|--------|------------|-------|----------|
-| Menu Bar Usage Viewer | menu-bar-usage | 🟡 In Progress | 3/5 | 9/15 | None |
+| Menu Bar Usage Viewer | menu-bar-usage | 🟡 In Progress | 4/5 | 14/17 | None |
 
 ## Recent Activity
 | Date | Feature | Activity |
@@ -21,3 +21,7 @@
 | 2026-03-25 | menu-bar-usage | M3 (Polish and Distribution) completed: P1-7 verified native SwiftUI behavior, P1-8 created build.sh with .app bundling and ad-hoc signing |
 | 2026-03-25 | menu-bar-usage | Final verification: ALL PASSED. Build succeeds, 14/14 acceptance criteria met, code review clean. Code review flagged model name mismatch as Critical but verified against real data — false positive (real JSONL uses short-form IDs matching Constants.swift). |
 | 2026-03-25 | menu-bar-usage | Phase 2 planned: Replace raw token display with /usage-style percentage bars. New milestones M4 (Keychain Auth & Rate Limit API) and M5 (Progress Bar UI Redesign) added. Data will come from Anthropic API response headers via minimal Haiku call. |
+| 2026-03-25 | menu-bar-usage | M4 (Keychain Auth & Rate Limit API) completed: KeychainReader, AnthropicAPIClient, RateLimitModels, ViewModel updated to API-based flow with 60s cache |
+| 2026-03-25 | menu-bar-usage | M4 verification: 1 Critical (test compilation errors in AnthropicAPIClientTests), 1 Warning (redundant HTTP status handling). M4 reopened with 2 FWLUPs. |
+| 2026-03-25 | menu-bar-usage | P2-M4-FWLUP-1: Fixed AnthropicAPIClientTests compilation errors (optional unwrap). M4 complete. |
+| 2026-03-25 | menu-bar-usage | Re-verification after FWLUP-1 fix: ALL PASSED. Build passes, test fix correct, no new issues. M4 verified complete. |

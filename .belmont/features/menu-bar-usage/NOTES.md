@@ -21,6 +21,7 @@
 ### Deferred from verification [2026-03-25]
 - P1-M1-FWLUP-2: Throw noUsageData error when no data found — when directory exists but contains no JSONL files, show "No usage data found" error instead of loaded state with zero values (UsageViewModel.loadUsage)
 - P2-FWLUP-2: Fix XCTest import for SPM command-line testing — `swift test` fails because XCTest module cannot be found via SPM CLI. May need `SDKROOT` or `xcodebuild test` instead.
+- P2-M4-FWLUP-2: Simplify redundant HTTP status code handling — AnthropicAPIClient.swift:63-67 has redundant conditional in `default` branch; 4xx errors misleadingly reported as "server errors".
 
 ### From verification 2026-03-24
 - TECH_PLAN Constants example uses date-suffixed model IDs but code correctly uses shorter form. TECH_PLAN is stale on this point.
@@ -37,3 +38,9 @@
 - Tests cannot compile without full Xcode (pre-existing environment issue, not a code problem)
 - Consider "M" suffix formatting for million-level token counts
 - `totalTokens` excludes cache tokens — may need documentation or `totalAllTokens` property if confusing
+
+### From verification 2026-03-25 (M4 verification)
+- KeychainReader.swift:54-58 — Unnecessary Data→String→Data round trip when parsing JSON. Could parse directly from the Data returned by SecItemCopyMatching.
+- ContentView.swift:56 — Unnecessary HStack wrapper around a single Text view for percentage display.
+- JSONLParserTests.swift:297 — Redundant Equatable conformance for JSONLParserError; Swift enums without associated values are auto-Equatable.
+- AnthropicAPIClient.swift:63-67 — Non-5xx, non-401, non-429 status codes (e.g. 400, 403) are reported as "server errors" which is slightly misleading (partially addressed by FWLUP-2).

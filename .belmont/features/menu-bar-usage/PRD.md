@@ -311,7 +311,7 @@ Content-Type: application/json
 ```
 This costs < $0.001 per request. The response headers contain all rate limit data.
 
-### P2-1: Read OAuth Token from macOS Keychain
+### P2-1: Read OAuth Token from macOS Keychain ✅
 **Severity**: CRITICAL
 
 **Task Description**:
@@ -332,7 +332,7 @@ Use the macOS Security framework (`SecItemCopyMatching`) to read the generic pas
 2. Graceful error when token is not found (user not logged into Claude Code)
 3. Graceful error when JSON is malformed
 
-### P2-2: API Call and Header Parsing
+### P2-2: API Call and Header Parsing ✅
 **Severity**: CRITICAL
 
 **Task Description**:
@@ -362,7 +362,7 @@ Create an `AnthropicAPIClient` that:
 3. 401 errors produce "Token expired — re-login to Claude Code" message
 4. Network errors produce appropriate error messages
 
-### P2-3: Rate Limit Data Model
+### P2-3: Rate Limit Data Model ✅
 **Severity**: HIGH
 
 **Task Description**:
@@ -384,6 +384,23 @@ Define:
 1. Data model can represent all rate limit windows from the API
 2. ViewModel loads rate limit data via the new API client
 3. State transitions (loading → loaded/error) work correctly
+
+### P2-M4-FWLUP-1: Fix AnthropicAPIClientTests compilation errors ✅
+**Severity**: CRITICAL
+**Source**: code-review-agent
+
+**Task Description**:
+`XCTAssertEqual(_:_:accuracy:)` does not accept optional `Double?` values. The tests use `sessionWindow?.utilization` which is `Double?`, but the `accuracy:` overload requires non-optional `Double`. This causes 5 compilation errors at lines 21, 27, 48, 71, 94, preventing the entire test suite from running.
+
+**Solution**:
+Unwrap the optional before asserting. Use force-unwrap after the preceding `XCTAssertNotNil` check (e.g., `XCTAssertEqual(sessionWindow!.utilization, 39.0, accuracy: 0.01)`), or use a `guard let` / `if let` with `XCTFail` fallback.
+
+**Verification**:
+1. `swift test` compiles without errors
+2. All tests in `AnthropicAPIClientTests.swift` pass
+3. No other test regressions
+
+---
 
 ### P2-4: Progress Bar UI Component
 **Severity**: HIGH

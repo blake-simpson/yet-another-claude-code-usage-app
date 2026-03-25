@@ -22,10 +22,11 @@
 - [x] P1-7: Polish and Edge Cases
 - [x] P1-8: Build and Distribution
 
-### ⬜ M4: Keychain Auth & Rate Limit API (depends: M3)
-- [ ] P2-1: Read OAuth Token from macOS Keychain
-- [ ] P2-2: API Call and Header Parsing
-- [ ] P2-3: Rate Limit Data Model
+### ✅ M4: Keychain Auth & Rate Limit API (depends: M3)
+- [x] P2-1: Read OAuth Token from macOS Keychain
+- [x] P2-2: API Call and Header Parsing
+- [x] P2-3: Rate Limit Data Model
+- [x] P2-M4-FWLUP-1: Fix AnthropicAPIClientTests compilation errors
 
 ### ⬜ M5: Progress Bar UI Redesign (depends: M4)
 - [ ] P2-4: Progress Bar UI Component
