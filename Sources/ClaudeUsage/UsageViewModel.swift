@@ -5,19 +5,25 @@ import SwiftUI
 class UsageViewModel {
     enum State {
         case loading
-        case loaded(AggregatedUsage)
+        case loaded(RateLimitData)
         case error(String)
     }
 
     var state: State = .loading
+    private var cachedData: RateLimitData?
 
     func loadUsage() async {
+        if let cached = cachedData, cached.isCacheValid {
+            state = .loaded(cached)
+            return
+        }
         state = .loading
         do {
-            let parser = JSONLParser()
-            let messages = try parser.parseRecentSessions()
-            let usage = UsageAggregator.aggregate(messages)
-            state = .loaded(usage)
+            let token = try KeychainReader.readOAuthToken()
+            let client = AnthropicAPIClient(token: token)
+            let data = try await client.fetchRateLimits()
+            cachedData = data
+            state = .loaded(data)
         } catch {
             state = .error(error.localizedDescription)
         }
