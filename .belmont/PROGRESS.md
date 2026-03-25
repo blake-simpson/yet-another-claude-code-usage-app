@@ -6,7 +6,7 @@
 
 | Feature | Slug | Status | Milestones | Tasks | Blockers |
 |---------|------|--------|------------|-------|----------|
-| Menu Bar Usage Viewer | menu-bar-usage | ✅ Complete | 5/5 | 17/17 | None |
+| Menu Bar Usage Viewer | menu-bar-usage | ✅ Complete | 5/5 | 16/16 | None |
 
 ## Recent Activity
 | Date | Feature | Activity |
