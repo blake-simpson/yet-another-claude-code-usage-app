@@ -1,12 +1,12 @@
 # Progress: Claude Code Usage Menu Bar App
 
-## Status: ✅ Complete
+## Status: 🟡 In Progress
 
 ## Features
 
 | Feature | Slug | Status | Milestones | Tasks | Blockers |
 |---------|------|--------|------------|-------|----------|
-| Menu Bar Usage Viewer | menu-bar-usage | ✅ Complete | 3/3 | 9/9 | None |
+| Menu Bar Usage Viewer | menu-bar-usage | 🟡 In Progress | 3/5 | 9/15 | None |
 
 ## Recent Activity
 | Date | Feature | Activity |
@@ -20,3 +20,4 @@
 | 2026-03-25 | menu-bar-usage | Verification M1+M2: ALL PASSED. No critical or warning issues. 6 polish items recorded in NOTES.md. |
 | 2026-03-25 | menu-bar-usage | M3 (Polish and Distribution) completed: P1-7 verified native SwiftUI behavior, P1-8 created build.sh with .app bundling and ad-hoc signing |
 | 2026-03-25 | menu-bar-usage | Final verification: ALL PASSED. Build succeeds, 14/14 acceptance criteria met, code review clean. Code review flagged model name mismatch as Critical but verified against real data — false positive (real JSONL uses short-form IDs matching Constants.swift). |
+| 2026-03-25 | menu-bar-usage | Phase 2 planned: Replace raw token display with /usage-style percentage bars. New milestones M4 (Keychain Auth & Rate Limit API) and M5 (Progress Bar UI Redesign) added. Data will come from Anthropic API response headers via minimal Haiku call. |

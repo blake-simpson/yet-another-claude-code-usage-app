@@ -264,3 +264,201 @@ Deduplicate messages by `message.id`, keeping only the final entry (the one with
 2. Verify only the final entry per message ID is counted
 3. Compare token totals against manual calculation
 
+---
+
+## Phase 2: API-Based Rate Limit Display
+
+The current app shows raw token counts from local JSONL files. The Claude Code `/usage` command shows server-side rate limit percentages with progress bars and reset times. This phase replaces the token-counting view with the `/usage`-style percentage bar display.
+
+### Data Source Research (for implementation agents)
+
+The rate limit data comes from **HTTP response headers** on Anthropic API responses. Claude Code itself makes a prefetch call (`messages.create({max_tokens: 1})`) specifically to read these headers.
+
+**Headers available:**
+- `anthropic-ratelimit-unified-5h-utilization` — float 0-1, percentage of 5-hour session limit used
+- `anthropic-ratelimit-unified-5h-reset` — Unix epoch seconds when 5-hour window resets
+- `anthropic-ratelimit-unified-7d-utilization` — float 0-1, percentage of 7-day weekly limit used
+- `anthropic-ratelimit-unified-7d-reset` — Unix epoch seconds when 7-day window resets
+- `anthropic-ratelimit-unified-overage-status` — overage/extra usage status
+- `anthropic-ratelimit-unified-overage-reset` — Unix epoch seconds when overage resets
+- `anthropic-ratelimit-unified-overage-disabled-reason` — e.g. "out_of_credits"
+- `anthropic-ratelimit-unified-representative-claim` — which claim is most relevant
+- `anthropic-ratelimit-unified-fallback` — fallback availability
+- `anthropic-ratelimit-unified-status` — overall status ("allowed", "rejected", "allowed_warning")
+- `anthropic-ratelimit-unified-reset` — overall reset time
+
+**Claim abbreviations (from Claude Code source):**
+- `5h` = `five_hour` (18000 seconds / 5 hours) — maps to "Current session"
+- `7d` = `seven_day` (604800 seconds / 7 days) — maps to "Current week (all models)"
+
+**Note:** The `/usage` view also shows "Current week (Sonnet only)" — this may use additional model-specific headers or be derived from `seven_day_sonnet` rate limit type. Implementation should check for any additional `anthropic-ratelimit-unified-*` headers in the response and log/display them if found.
+
+**Authentication:**
+- Claude Code stores an OAuth token in macOS Keychain under service name `Claude Code-credentials`
+- The value is JSON: `{"claudeAiOauth":{"accessToken":"sk-ant-oat01-..."}}`
+- Use `Authorization: Bearer <accessToken>` header
+- The API endpoint is `https://api.anthropic.com/v1/messages`
+- Required header: `anthropic-version: 2023-06-01`
+
+**Minimal API call (to get headers cheaply):**
+```
+POST https://api.anthropic.com/v1/messages
+Authorization: Bearer <token>
+anthropic-version: 2023-06-01
+Content-Type: application/json
+
+{"model":"claude-haiku-4-5-20251001","max_tokens":1,"messages":[{"role":"user","content":"."}]}
+```
+This costs < $0.001 per request. The response headers contain all rate limit data.
+
+### P2-1: Read OAuth Token from macOS Keychain
+**Severity**: CRITICAL
+
+**Task Description**:
+Implement a KeychainReader that reads the Claude Code OAuth access token from the macOS Keychain. This token is needed to authenticate API calls to Anthropic.
+
+**Solution**:
+Use the macOS Security framework (`SecItemCopyMatching`) to read the generic password stored under service name `Claude Code-credentials`. Parse the JSON value to extract `claudeAiOauth.accessToken`. Handle errors gracefully (keychain access denied, no entry found, malformed JSON).
+
+**Notes**:
+- Service name in Keychain: `Claude Code-credentials`
+- The stored value is JSON: `{"claudeAiOauth":{"accessToken":"sk-ant-oat01-..."}}`
+- The app's entitlements must allow Keychain access — for ad-hoc signed apps this should work by default
+- If keychain access fails, show a clear error message explaining the user needs to be logged into Claude Code
+- The `security` CLI can verify: `security find-generic-password -s "Claude Code-credentials" -w`
+
+**Verification**:
+1. App can read the OAuth token from Keychain without prompting for password
+2. Graceful error when token is not found (user not logged into Claude Code)
+3. Graceful error when JSON is malformed
+
+### P2-2: API Call and Header Parsing
+**Severity**: CRITICAL
+
+**Task Description**:
+Make a minimal API call to Anthropic's Messages API and parse the rate limit data from HTTP response headers.
+
+**Solution**:
+Create an `AnthropicAPIClient` that:
+1. Takes the OAuth token from P2-1
+2. Makes a `POST /v1/messages` request with `model: "claude-haiku-4-5-20251001"`, `max_tokens: 1`, `messages: [{"role":"user","content":"."}]`
+3. Reads ALL `anthropic-ratelimit-unified-*` response headers
+4. Parses utilization (float 0-1 → percentage) and reset timestamps for each window
+5. Returns a structured `RateLimitData` object
+
+**Notes**:
+- Use `URLSession` for the HTTP request
+- API base URL: `https://api.anthropic.com/v1/messages`
+- Required headers: `Authorization: Bearer <token>`, `anthropic-version: 2023-06-01`, `Content-Type: application/json`
+- Parse ALL headers matching `anthropic-ratelimit-unified-*` pattern — don't hardcode only known ones
+- The utilization values are floats (0.0 to 1.0), multiply by 100 for percentage display
+- Reset values are Unix epoch seconds — convert to human-readable relative times
+- Handle HTTP errors: 401 (expired token), 429 (rate limited), 500+ (server error)
+- Log any unexpected `anthropic-ratelimit-unified-*` headers for debugging (helps discover model-specific windows)
+
+**Verification**:
+1. API call succeeds and returns rate limit headers
+2. At minimum, `5h` and `7d` utilization and reset values are parsed
+3. 401 errors produce "Token expired — re-login to Claude Code" message
+4. Network errors produce appropriate error messages
+
+### P2-3: Rate Limit Data Model
+**Severity**: HIGH
+
+**Task Description**:
+Create new Swift data models to represent the rate limit window data, replacing the old token-counting models.
+
+**Solution**:
+Define:
+- `RateLimitWindow` — a single rate limit window (name, utilization percentage, reset time, optional spending info)
+- `RateLimitData` — collection of all windows returned from the API
+- Update `UsageViewModel` to use the new API-based data flow instead of JSONL parsing
+
+**Notes**:
+- `RateLimitWindow` should have: `displayName: String`, `utilization: Double` (0-100), `resetsAt: Date`, `windowType: WindowType` (enum: session, weekly, overage, other)
+- The old `AggregatedUsage`, `WindowUsage`, `ModelUsage` types can be removed once the UI is updated (done in M5)
+- Keep the ViewModel's state enum pattern (loading/loaded/error) — it works well
+- The `resetsAt` date should be formatted as relative time: "Resets 12pm (timezone)" or "Resets Mar 30 at 10am (timezone)"
+
+**Verification**:
+1. Data model can represent all rate limit windows from the API
+2. ViewModel loads rate limit data via the new API client
+3. State transitions (loading → loaded/error) work correctly
+
+### P2-4: Progress Bar UI Component
+**Severity**: HIGH
+
+**Task Description**:
+Create a reusable SwiftUI progress bar component that displays a rate limit window with a filled bar, percentage label, and reset time — matching the visual style of Claude Code's `/usage` view.
+
+**Solution**:
+Create a `RateLimitBarView` that renders:
+1. **Bold title** (e.g., "Current session", "Current week (all models)")
+2. **Horizontal progress bar** — filled portion proportional to utilization, muted color (similar to the lavender/blue in `/usage`)
+3. **Percentage label** to the right of the bar (e.g., "39% used")
+4. **Reset info** below the bar in secondary text (e.g., "Resets Mar 30 at 10am (Europe/London)")
+5. For overage/extra usage windows, also show spending: "$22.25 / $37.50 spent"
+
+**Notes**:
+- The progress bar in `/usage` uses a muted lavender/blue fill color on a darker track
+- Adapt colors for macOS light/dark mode — use system accent color or a custom blue-purple
+- Bar height should be ~8-12pt, with rounded corners
+- Keep the component generic so any `RateLimitWindow` can be rendered
+- Follow the exact layout from the `/usage` screenshot: title above bar, percentage right of bar, reset time below bar
+
+**Verification**:
+1. Progress bar renders correctly at 0%, 50%, 100% utilization
+2. Colors adapt to light/dark mode
+3. Reset time is formatted correctly with timezone
+4. Layout matches the `/usage` visual style
+
+### P2-5: Redesign ContentView with Rate Limit Layout
+**Severity**: HIGH
+
+**Task Description**:
+Replace the current token-counting display in `ContentView` with the new progress bar layout showing rate limit windows.
+
+**Solution**:
+Update `UsageDataView` (or replace it) to:
+1. Show each `RateLimitWindow` as a `RateLimitBarView`, stacked vertically with spacing
+2. Display windows in order: session (5h) → weekly (7d) → any model-specific → overage
+3. Keep the existing "Claude Code Usage" title, loading spinner, error view, and Quit button
+4. Adjust the popover width if needed to fit the progress bars comfortably (~360-400pt)
+
+**Notes**:
+- The `/usage` screenshot shows ~12-16px spacing between sections
+- Each section is: bold title, bar + percentage, reset subtitle
+- The "Extra usage" section additionally shows "$X / $Y spent" as the subtitle
+- Remove the old `WindowUsageSection` and `UsageDataView` that displayed raw token counts
+- Keep `ErrorView` as-is — it works well for error states
+
+**Verification**:
+1. Dropdown shows progress bars for each rate limit window
+2. Layout matches the `/usage` visual style from the screenshot
+3. Loading and error states still work correctly
+4. Quit button still present and functional
+
+### P2-6: Remove Old JSONL Token-Counting Code
+**Severity**: MEDIUM
+
+**Task Description**:
+Clean up the codebase by removing the old JSONL parsing and token aggregation code that is no longer used.
+
+**Solution**:
+Remove:
+- `JSONLParser.swift` — no longer needed (data comes from API)
+- `UsageAggregator.swift` — no longer needed
+- Old model types: `TokenUsage`, `SessionMessage`, `AggregatedUsage`, `WindowUsage`, `ModelUsage`
+- `Constants.swift` entries for `fiveHourWindow`, `sevenDayWindow`, `modelDisplayNames` (keep `claudeBaseDir` if still needed for anything)
+- Test files: `JSONLParserTests.swift`, `UsageAggregationTests.swift`
+
+**Notes**:
+- Only remove code that is confirmed unused after P2-5 is complete
+- Keep any constants or utilities that are still referenced
+- The `build.sh` and `Package.swift` should not need changes unless source file references change
+
+**Verification**:
+1. Project builds successfully after removal
+2. No dead code or unused imports remain
+3. App still functions correctly end-to-end
+

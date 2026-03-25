@@ -1,6 +1,6 @@
 # Progress: Menu Bar Usage Viewer
 
-## Status: ✅ Complete
+## Status: 🟡 In Progress
 
 ## PRD Reference
 .belmont/features/menu-bar-usage/PRD.md
@@ -22,6 +22,16 @@
 - [x] P1-7: Polish and Edge Cases
 - [x] P1-8: Build and Distribution
 
+### ⬜ M4: Keychain Auth & Rate Limit API (depends: M3)
+- [ ] P2-1: Read OAuth Token from macOS Keychain
+- [ ] P2-2: API Call and Header Parsing
+- [ ] P2-3: Rate Limit Data Model
+
+### ⬜ M5: Progress Bar UI Redesign (depends: M4)
+- [ ] P2-4: Progress Bar UI Component
+- [ ] P2-5: Redesign ContentView with Rate Limit Layout
+- [ ] P2-6: Remove Old JSONL Token-Counting Code
+
 
 ## Session History
 | Session | Date/Time | Context Used | Milestones Completed |
@@ -35,6 +45,12 @@
 5. Quit option in dropdown
 6. Personal use only, single user, macOS Apple Silicon
 7. Tech stack deferred to tech-plan
+
+8. Rate limit data sourced from Anthropic API response headers, not local JSONL files
+9. Auth via OAuth token from macOS Keychain (service: "Claude Code-credentials")
+10. Minimal Haiku API call (max_tokens=1) to fetch rate limit headers cheaply
+11. Replace raw token counts with /usage-style percentage progress bars
+12. Display all available rate limit windows from headers (5h, 7d, overage, any extras)
 
 ## Blockers
 None

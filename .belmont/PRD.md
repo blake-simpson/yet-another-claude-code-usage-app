@@ -7,4 +7,4 @@ A lightweight macOS menu bar app that displays Claude Code usage data at a glanc
 
 | Feature | Slug | Priority | Dependencies | Status |
 |---------|------|----------|-------------|--------|
-| Menu Bar Usage Viewer | menu-bar-usage | P1 | None | ✅ Complete |
+| Menu Bar Usage Viewer | menu-bar-usage | P1 | None | 🟡 In Progress |
