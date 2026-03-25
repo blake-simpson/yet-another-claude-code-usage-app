@@ -3,20 +3,18 @@
 > **Master Tech Plan**: See `.belmont/TECH_PLAN.md` for stack, conventions, and cross-cutting architecture decisions.
 
 ## Overview
-A SwiftUI `MenuBarExtra` app that parses Claude Code's local JSONL session files to display token usage in a 5-hour rolling window and 7-day period, with per-model breakdown. Uses SF Symbol `bolt.fill` as the menu bar icon.
+Replace the JSONL-based token counting display with API-based rate limit percentage bars. The app reads an OAuth token from macOS Keychain, makes a minimal Anthropic API call, parses rate limit headers, and displays progress bars matching the Claude Code `/usage` view.
 
 ## PRD Task Mapping
-| Code Section                          | Relevant PRD Tasks | Priority |
-|---------------------------------------|--------------------|----------|
-| Package.swift + Info.plist + build.sh | P0-1               | CRITICAL |
-| Sources/ClaudeUsage/JSONLParser.swift | P0-2               | CRITICAL |
-| Sources/ClaudeUsage/UsageModels.swift | P0-2               | CRITICAL |
-| Sources/ClaudeUsage/UsageViewModel.swift | P0-2, P0-3, P0-5 | CRITICAL |
-| Sources/ClaudeUsage/ClaudeUsageApp.swift | P0-1, P0-3      | CRITICAL |
-| Sources/ClaudeUsage/ContentView.swift | P0-3, P0-4, P0-5, P0-6 | CRITICAL |
-| Sources/ClaudeUsage/Constants.swift   | P0-2, P0-4        | CRITICAL |
-| Tests/                                | P1-7               | HIGH     |
-| build.sh                              | P1-8               | HIGH     |
+| Code Section                              | Relevant PRD Tasks | Priority |
+|-------------------------------------------|--------------------|----------|
+| Sources/ClaudeUsage/KeychainReader.swift  | P2-1               | CRITICAL |
+| Sources/ClaudeUsage/AnthropicAPIClient.swift | P2-2            | CRITICAL |
+| Sources/ClaudeUsage/RateLimitModels.swift | P2-3               | HIGH     |
+| Sources/ClaudeUsage/UsageViewModel.swift  | P2-1, P2-2, P2-3  | CRITICAL |
+| Sources/ClaudeUsage/RateLimitBarView.swift | P2-4              | HIGH     |
+| Sources/ClaudeUsage/ContentView.swift     | P2-5               | HIGH     |
+| (deleted files)                           | P2-6               | MEDIUM   |
 
 ---
 
@@ -24,81 +22,339 @@ A SwiftUI `MenuBarExtra` app that parses Claude Code's local JSONL session files
 ```
 Sources/
 └── ClaudeUsage/
-    ├── ClaudeUsageApp.swift       # @main, MenuBarExtra with bolt.fill icon (Tasks: P0-1, P0-3)
-    ├── ContentView.swift          # Popover: loading/data/error states + quit (Tasks: P0-3, P0-4, P0-5, P0-6)
-    ├── UsageViewModel.swift       # @Observable, loads + aggregates usage data (Tasks: P0-2, P0-3, P0-5)
-    ├── JSONLParser.swift          # Reads and parses JSONL files from ~/.claude (Tasks: P0-2)
-    ├── UsageModels.swift          # TokenUsage, SessionMessage, AggregatedUsage types (Tasks: P0-2)
-    └── Constants.swift            # File paths, plan limits, model names (Tasks: P0-2, P0-4)
+    ├── ClaudeUsageApp.swift          # @main, MenuBarExtra (unchanged)
+    ├── ContentView.swift             # Redesigned: progress bars layout (Tasks: P2-5)
+    ├── RateLimitBarView.swift        # NEW: reusable progress bar component (Tasks: P2-4)
+    ├── UsageViewModel.swift          # Updated: API-based data flow + 60s cache (Tasks: P2-1, P2-2, P2-3)
+    ├── AnthropicAPIClient.swift      # NEW: API call + header parsing (Tasks: P2-2)
+    ├── KeychainReader.swift          # NEW: Security framework Keychain access (Tasks: P2-1)
+    ├── RateLimitModels.swift         # NEW: RateLimitData, RateLimitWindow (Tasks: P2-3)
+    └── Constants.swift               # Updated: API URL, cache duration (Tasks: P2-2)
 Tests/
 └── ClaudeUsageTests/
-    ├── JSONLParserTests.swift     # JSONL parsing edge cases
-    └── UsageAggregationTests.swift # Time window aggregation logic
+    ├── RateLimitParsingTests.swift   # NEW: header parsing tests
+    └── KeychainReaderTests.swift     # NEW: JSON decoding tests
+
+DELETED in P2-6:
+    ├── JSONLParser.swift
+    ├── UsageAggregator.swift
+    ├── UsageModels.swift
+    ├── Tests/ClaudeUsageTests/JSONLParserTests.swift
+    └── Tests/ClaudeUsageTests/UsageAggregationTests.swift
 ```
 
 ---
 
-## Design Tokens (from SF Symbols + System)
-- **Menu bar icon**: `bolt.fill` (SF Symbol)
-- **Colors**: System colors only — `.primary`, `.secondary`, `.accentColor`
-- **Typography**: System defaults — `.headline`, `.subheadline`, `.caption`, `.monospaced` for numbers
-- **Spacing**: Standard SwiftUI spacing (8, 12, 16pt)
-- **Popover size**: 360w x 420h (approximate, auto-sizes to content)
-- **Dark/Light mode**: Automatic via system colors
+## Design Tokens
+- **Menu bar icon**: `bolt.fill` (SF Symbol, unchanged)
+- **Progress bar fill**: `.accentColor` (macOS system accent color)
+- **Progress bar track**: `.secondary.opacity(0.2)` (subtle background)
+- **Progress bar height**: 8pt with rounded corners (`.capsule` clip shape)
+- **Colors**: System colors — `.primary`, `.secondary`, `.accentColor`
+- **Typography**: `.headline` for window titles, `.body` for percentages, `.caption` + `.secondary` for reset times
+- **Spacing**: 16pt between sections, 4pt between bar and reset text
+- **Popover width**: 360pt (unchanged)
+- **Dark/Light mode**: Automatic via system colors and `.accentColor`
+- **No color thresholds**: Same accent color at all utilization levels
 
 ---
 
 ## Component Specifications
 
-### ClaudeUsageApp.swift
-**PRD Tasks**: P0-1, P0-3
+### KeychainReader.swift (NEW)
+**PRD Tasks**: P2-1
 
 ```swift
-@main
-struct ClaudeUsageApp: App {
-    @State private var viewModel = UsageViewModel()
+import Foundation
+import Security
 
-    var body: some Scene {
-        MenuBarExtra("Claude Usage", systemImage: "bolt.fill") {
-            ContentView(viewModel: viewModel)
+enum KeychainError: Error, LocalizedError {
+    case itemNotFound
+    case accessDenied
+    case unexpectedData
+    case malformedJSON
+    case missingToken
+
+    var errorDescription: String? {
+        switch self {
+        case .itemNotFound: return "Claude Code credentials not found in Keychain. Please log in to Claude Code first."
+        case .accessDenied: return "Keychain access denied. Please grant access when prompted."
+        case .unexpectedData: return "Could not read Keychain data."
+        case .malformedJSON: return "Claude Code credentials are corrupted."
+        case .missingToken: return "OAuth token not found in Claude Code credentials."
         }
-        .menuBarExtraStyle(.window)
+    }
+}
+
+struct KeychainReader {
+    static func readOAuthToken() throws -> String {
+        // 1. Build query for SecItemCopyMatching
+        //    - kSecClass: kSecClassGenericPassword
+        //    - kSecAttrService: "Claude Code-credentials"
+        //    - kSecReturnData: true
+        //    - kSecMatchLimit: kSecMatchLimitOne
+        // 2. Call SecItemCopyMatching, map OSStatus to KeychainError
+        // 3. Decode Data as UTF-8 string
+        // 4. Parse JSON: {"claudeAiOauth":{"accessToken":"sk-ant-oat01-..."}}
+        // 5. Extract and return accessToken
     }
 }
 ```
 
-**Notes**: `@main` attribute means NO `main.swift` file. The `.window` style gives a popover that can hold arbitrary SwiftUI content.
+**Key details:**
+- Service name: `"Claude Code-credentials"`
+- JSON structure: `{"claudeAiOauth":{"accessToken":"<token>"}}`
+- Error mapping: `errSecItemNotFound` -> `.itemNotFound`, `errSecAuthFailed`/`errSecInteractionNotAllowed` -> `.accessDenied`
+- No account name filter needed (only one entry per service)
 
 ---
 
-### ContentView.swift
-**PRD Tasks**: P0-3, P0-4, P0-5, P0-6
+### AnthropicAPIClient.swift (NEW)
+**PRD Tasks**: P2-2
 
-The main popover view with three states:
+```swift
+import Foundation
+
+struct AnthropicAPIClient {
+    let token: String
+    let baseURL = URL(string: "https://api.anthropic.com/v1/messages")!
+
+    func fetchRateLimits() async throws -> RateLimitData {
+        // 1. Build URLRequest
+        //    - Method: POST
+        //    - Headers: Authorization: Bearer <token>,
+        //               anthropic-version: 2023-06-01,
+        //               Content-Type: application/json
+        //    - Body: {"model":"claude-haiku-4-5-20251001","max_tokens":1,
+        //             "messages":[{"role":"user","content":"."}]}
+        // 2. Execute with URLSession.shared.data(for:)
+        // 3. Check HTTP status: 401 -> token expired, 429 -> rate limited, 5xx -> server error
+        // 4. Extract ALL headers matching "anthropic-ratelimit-unified-*"
+        // 5. Parse into RateLimitData
+    }
+
+    static func parseRateLimitHeaders(_ headers: [AnyHashable: Any]) -> RateLimitData {
+        // Parse known windows:
+        //   anthropic-ratelimit-unified-5h-utilization -> Float 0-1
+        //   anthropic-ratelimit-unified-5h-reset -> Unix epoch seconds
+        //   anthropic-ratelimit-unified-7d-utilization -> Float 0-1
+        //   anthropic-ratelimit-unified-7d-reset -> Unix epoch seconds
+        //   anthropic-ratelimit-unified-overage-status -> String
+        //   anthropic-ratelimit-unified-overage-reset -> Unix epoch seconds
+        //   anthropic-ratelimit-unified-overage-disabled-reason -> String
+        //   anthropic-ratelimit-unified-status -> String ("allowed", "rejected", "allowed_warning")
+        //   anthropic-ratelimit-unified-reset -> Unix epoch seconds
+        //
+        // Also capture any unrecognized anthropic-ratelimit-unified-* headers
+        // and log them for debugging (helps discover model-specific windows)
+    }
+}
+```
+
+**HTTP error handling:**
+- 401: "OAuth token expired — please re-login to Claude Code"
+- 429: "Rate limited — try again in a moment"
+- 500+: "Anthropic API error — try again later"
+- Network error: "No internet connection"
+
+**Header parsing strategy:**
+- Iterate ALL response headers, filter by `anthropic-ratelimit-unified-` prefix
+- Parse known patterns (`*-5h-utilization`, `*-7d-utilization`, etc.) into typed fields
+- Store any unknown headers in a catch-all dictionary for future extensibility
+- Utilization values: multiply by 100 for percentage display
+- Reset values: convert Unix epoch to `Date`
+
+---
+
+### RateLimitModels.swift (NEW)
+**PRD Tasks**: P2-3
+
+```swift
+import Foundation
+
+/// Which type of rate limit window this represents
+enum WindowType: String {
+    case session    // 5-hour window ("Current session")
+    case weekly     // 7-day window ("Current week (all models)")
+    case overage    // Extra usage / overage window
+    case other      // Unknown window type
+}
+
+/// A single rate limit window with utilization and reset time
+struct RateLimitWindow: Identifiable {
+    let id = UUID()
+    let displayName: String      // "Current session", "Current week (all models)"
+    let utilization: Double      // 0-100 (percentage)
+    let resetsAt: Date
+    let windowType: WindowType
+
+    /// Formatted reset time: "Resets 12:00 PM (PDT)" or "Resets Mar 30 at 10:00 AM (PDT)"
+    var resetDescription: String {
+        // If resets today: "Resets 12:00 PM (timezone)"
+        // If resets on another day: "Resets Mar 30 at 10:00 AM (timezone)"
+    }
+}
+
+/// Overall rate limit status
+enum RateLimitStatus: String {
+    case allowed
+    case allowedWarning = "allowed_warning"
+    case rejected
+}
+
+/// Collection of all rate limit data from a single API response
+struct RateLimitData {
+    let windows: [RateLimitWindow]    // Ordered: session -> weekly -> overage
+    let status: RateLimitStatus?
+    let overageDisabledReason: String? // e.g. "out_of_credits"
+    let fetchedAt: Date               // For cache staleness check
+
+    var isCacheValid: Bool {
+        Date().timeIntervalSince(fetchedAt) < 60  // 60-second cache
+    }
+}
+```
+
+**Display name mapping:**
+- `5h` window -> "Current session"
+- `7d` window -> "Current week (all models)"
+- Overage window -> "Extra usage"
+- Any other discovered windows -> use the header key as fallback name
+
+---
+
+### UsageViewModel.swift (UPDATED)
+**PRD Tasks**: P2-1, P2-2, P2-3
+
+```swift
+@Observable
+class UsageViewModel {
+    enum State {
+        case loading
+        case loaded(RateLimitData)
+        case error(String)
+    }
+
+    var state: State = .loading
+    private var cachedData: RateLimitData?
+
+    func loadUsage() async {
+        // 1. Check cache: if cachedData?.isCacheValid == true, use it
+        if let cached = cachedData, cached.isCacheValid {
+            state = .loaded(cached)
+            return
+        }
+
+        // 2. Otherwise fetch fresh
+        state = .loading
+        do {
+            let token = try KeychainReader.readOAuthToken()
+            let client = AnthropicAPIClient(token: token)
+            let data = try await client.fetchRateLimits()
+            cachedData = data
+            state = .loaded(data)
+        } catch {
+            state = .error(error.localizedDescription)
+        }
+    }
+}
+```
+
+**Key changes from Phase 1:**
+- Replaces `JSONLParser` + `UsageAggregator` with `KeychainReader` + `AnthropicAPIClient`
+- Adds 60-second in-memory cache (`cachedData` with `isCacheValid` check)
+- State enum now holds `RateLimitData` instead of `AggregatedUsage`
+- Cache is per-app-lifecycle (resets when app restarts)
+
+---
+
+### RateLimitBarView.swift (NEW)
+**PRD Tasks**: P2-4
+
+```swift
+struct RateLimitBarView: View {
+    let window: RateLimitWindow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // Row 1: Title + percentage
+            HStack {
+                Text(window.displayName)
+                    .font(.headline)
+                Spacer()
+                Text("\(Int(window.utilization))% used")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
+
+            // Row 2: Progress bar
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    // Track (background)
+                    Capsule()
+                        .fill(Color.secondary.opacity(0.2))
+                        .frame(height: 8)
+
+                    // Fill (foreground)
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .frame(width: geo.size.width * min(window.utilization / 100, 1.0), height: 8)
+                }
+            }
+            .frame(height: 8)
+
+            // Row 3: Reset time
+            Text(window.resetDescription)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+```
+
+**Styling notes:**
+- System accent color (`.accentColor`) for fill — adapts to user's macOS preferences
+- Track: `.secondary.opacity(0.2)` for subtle contrast in both light/dark mode
+- Capsule shape (fully rounded ends) at 8pt height
+- No animation on fill (static display, data is already loaded)
+- Utilization clamped to 100% max for bar width (can display >100% in text)
+
+---
+
+### ContentView.swift (UPDATED)
+**PRD Tasks**: P2-5
 
 ```swift
 struct ContentView: View {
-    @Bindable var viewModel: UsageViewModel
+    let viewModel: UsageViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Header
-            Text("Claude Code Usage").font(.headline)
+            Text("Claude Code Usage")
+                .font(.headline)
 
-            // Content based on state
             switch viewModel.state {
             case .loading:
                 ProgressView("Loading usage data...")
-            case .loaded(let usage):
-                UsageDataView(usage: usage)  // extracted subview
+
+            case .loaded(let data):
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(data.windows) { window in
+                        RateLimitBarView(window: window)
+                    }
+                }
+
             case .error(let message):
-                ErrorView(message: message)  // extracted subview
+                ErrorView(message: message, onRetry: {
+                    Task { await viewModel.loadUsage() }
+                })
             }
 
             Divider()
 
-            // Quit button
-            Button("Quit") { NSApplication.shared.terminate(nil) }
+            Button("Quit") {
+                NSApplication.shared.terminate(nil)
+            }
         }
         .padding()
         .frame(width: 360)
@@ -107,230 +363,115 @@ struct ContentView: View {
 }
 ```
 
-**Subviews within ContentView.swift:**
-
-**UsageDataView** — Displays the aggregated usage:
-- Section: "Last 5 Hours" with per-model token breakdown
-- Section: "Last 7 Days" with per-model token breakdown
-- Each model row: model name (left), token count (right, monospaced)
-- Total row in bold at bottom of each section
-
-**ErrorView** — Shows error message:
-- Icon: `exclamationmark.triangle.fill` (SF Symbol)
-- Error text in `.secondary` color
-- "Try Again" button that re-triggers `loadUsage()`
-
-**Styling Notes**:
-- Use `GroupBox` or simple `VStack` with `Divider` between sections
-- Token counts right-aligned with `.monospaced()` modifier
-- Model names use `.secondary` foreground
-- Totals in `.bold()`
+**Key changes from Phase 1:**
+- Replaces `UsageDataView` (token breakdown tables) with `ForEach` over `RateLimitBarView`
+- Removes `WindowUsageSection` subview entirely
+- `ErrorView` remains unchanged (still works for API errors)
+- Layout: title -> progress bars (16pt spacing between) -> divider -> quit
+- `ErrorView` gets a closure-based retry instead of holding the viewModel
 
 ---
 
-### UsageViewModel.swift
-**PRD Tasks**: P0-2, P0-3, P0-5
-
-```swift
-@Observable
-class UsageViewModel {
-    enum State {
-        case loading
-        case loaded(AggregatedUsage)
-        case error(String)
-    }
-
-    var state: State = .loading
-
-    func loadUsage() async {
-        state = .loading
-        do {
-            let parser = JSONLParser()
-            let messages = try parser.parseRecentSessions()
-            let usage = UsageAggregator.aggregate(messages)
-            state = .loaded(usage)
-        } catch {
-            state = .error(error.localizedDescription)
-        }
-    }
-}
-```
-
-**State Management**: Single `@Observable` class. The `.task` modifier on ContentView calls `loadUsage()` each time the popover appears, giving fresh data on every open.
-
-**Error Handling**: Catches all errors from file I/O and JSON parsing, surfaces as user-friendly string in `.error` state.
-
----
-
-### JSONLParser.swift
-**PRD Tasks**: P0-2
-
-Core logic for reading Claude Code's local data:
-
-```swift
-struct JSONLParser {
-    let claudeDir: URL  // defaults to ~/.claude
-
-    func parseRecentSessions(within timeWindow: TimeInterval = 7 * 24 * 3600) -> [SessionMessage] {
-        // 1. Scan ~/.claude/projects/ for subdirectories
-        // 2. Find *.jsonl files modified within timeWindow
-        // 3. For each file, read line-by-line
-        // 4. Decode JSON, extract messages with "usage" objects
-        // 5. Filter by timestamp within window
-        // 6. Return array of SessionMessage
-    }
-}
-```
-
-**JSONL line format** (what we parse from each line):
-```json
-{
-  "type": "assistant",
-  "message": { ... },
-  "usage": {
-    "input_tokens": 1234,
-    "output_tokens": 567,
-    "cache_creation_input_tokens": 0,
-    "cache_read_input_tokens": 890
-  },
-  "model": "claude-opus-4-6-20250320",
-  "timestamp": "2026-03-24T10:30:00.000Z"
-}
-```
-
-**Key implementation details:**
-- Use `FileManager` to enumerate directories and files
-- Check file modification date (`attributesOfItem`) before reading — skip files older than 7 days
-- Read files with `String(contentsOf:encoding:)`, split by newline
-- Decode each line with `JSONDecoder` — skip lines that fail to decode (non-assistant messages, metadata lines)
-- Extract `model`, `timestamp`, and `usage` fields
-
-**Performance**: For the 7-day window, we may need to read dozens of files. File modification date pre-filtering keeps this fast. Parsing is synchronous but runs on a background task via `async`.
-
----
-
-### UsageModels.swift
-**PRD Tasks**: P0-2
-
-```swift
-/// Raw usage data from a single JSONL message
-struct TokenUsage: Codable {
-    let inputTokens: Int
-    let outputTokens: Int
-    let cacheCreationInputTokens: Int?
-    let cacheReadInputTokens: Int?
-
-    enum CodingKeys: String, CodingKey {
-        case inputTokens = "input_tokens"
-        case outputTokens = "output_tokens"
-        case cacheCreationInputTokens = "cache_creation_input_tokens"
-        case cacheReadInputTokens = "cache_read_input_tokens"
-    }
-}
-
-/// A parsed message from a JSONL file
-struct SessionMessage {
-    let model: String
-    let timestamp: Date
-    let usage: TokenUsage
-}
-
-/// Aggregated usage for display
-struct AggregatedUsage {
-    let fiveHourWindow: WindowUsage
-    let sevenDayWindow: WindowUsage
-}
-
-/// Usage within a time window, broken down by model
-struct WindowUsage {
-    let modelBreakdown: [ModelUsage]  // sorted by total tokens desc
-    let totalInput: Int
-    let totalOutput: Int
-}
-
-/// Per-model token counts
-struct ModelUsage {
-    let modelName: String        // display name like "Opus 4.6", "Sonnet 4.6"
-    let inputTokens: Int
-    let outputTokens: Int
-    let cacheReadTokens: Int
-    let cacheCreationTokens: Int
-    var totalTokens: Int { inputTokens + outputTokens }
-}
-```
-
----
-
-### Constants.swift
-**PRD Tasks**: P0-2, P0-4
+### Constants.swift (UPDATED)
+**PRD Tasks**: P2-2
 
 ```swift
 enum Constants {
-    static let claudeBaseDir = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".claude")
-    static let projectsDir = claudeBaseDir.appendingPathComponent("projects")
-
-    static let fiveHourWindow: TimeInterval = 5 * 3600
-    static let sevenDayWindow: TimeInterval = 7 * 24 * 3600
-
-    /// Map raw model IDs to display names
-    static let modelDisplayNames: [String: String] = [
-        "claude-opus-4-6-20250320": "Opus 4.6",
-        "claude-sonnet-4-6-20250514": "Sonnet 4.6",
-        "claude-haiku-4-5-20251001": "Haiku 4.5",
-        // Add more as needed; unknown models show raw ID
-    ]
+    static let anthropicAPIURL = URL(string: "https://api.anthropic.com/v1/messages")!
+    static let anthropicVersion = "2023-06-01"
+    static let prefetchModel = "claude-haiku-4-5-20251001"
+    static let keychainService = "Claude Code-credentials"
+    static let cacheDuration: TimeInterval = 60  // seconds
 }
 ```
+
+**Removed constants** (in P2-6):
+- `claudeBaseDir`, `projectsDir` (no longer reading local files)
+- `fiveHourWindow`, `sevenDayWindow` (windows come from API headers now)
+- `modelDisplayNames` (no longer displaying per-model breakdown)
 
 ---
 
 ## API Integration
-No external API calls. All data sourced from local filesystem.
+
+### Endpoints Used
+| Endpoint | Method | Purpose | Tasks |
+|----------|--------|---------|-------|
+| `POST /v1/messages` | POST | Minimal API call to retrieve rate limit headers | P2-2 |
+
+### Request Format
+```json
+{
+    "model": "claude-haiku-4-5-20251001",
+    "max_tokens": 1,
+    "messages": [{"role": "user", "content": "."}]
+}
+```
+
+### Response Headers (parsed)
+| Header | Type | Maps To |
+|--------|------|---------|
+| `anthropic-ratelimit-unified-5h-utilization` | Float 0-1 | Session window utilization |
+| `anthropic-ratelimit-unified-5h-reset` | Unix epoch | Session window reset time |
+| `anthropic-ratelimit-unified-7d-utilization` | Float 0-1 | Weekly window utilization |
+| `anthropic-ratelimit-unified-7d-reset` | Unix epoch | Weekly window reset time |
+| `anthropic-ratelimit-unified-overage-status` | String | Overage window presence |
+| `anthropic-ratelimit-unified-overage-reset` | Unix epoch | Overage reset time |
+| `anthropic-ratelimit-unified-overage-disabled-reason` | String | e.g. "out_of_credits" |
+| `anthropic-ratelimit-unified-status` | String | Overall status |
+| `anthropic-ratelimit-unified-reset` | Unix epoch | Overall reset time |
 
 ### Data Types
-See `UsageModels.swift` above — `TokenUsage` (Codable) maps directly to the JSONL `usage` object.
+See `RateLimitModels.swift` above — `RateLimitData` and `RateLimitWindow`.
 
 ---
 
 ## Existing Components to Reuse
 | Component | Location | Usage |
 |-----------|----------|-------|
-| N/A | N/A | Greenfield project — no existing components |
+| ClaudeUsageApp.swift | Sources/ClaudeUsage/ | Unchanged — MenuBarExtra shell |
+| ErrorView (in ContentView.swift) | Sources/ClaudeUsage/ | Reuse for API error display (update to closure-based retry) |
+| build.sh | Root | Unchanged — same build + bundle process |
+| Info.plist | Root | Unchanged |
 
 ---
 
 ## State Management
-- **Server state**: N/A (no server)
-- **Client state**: Single `@Observable` view model with a tri-state enum (loading/loaded/error)
-- **Data flow**: `ContentView.task` -> `UsageViewModel.loadUsage()` -> `JSONLParser` -> file system
-- **Refresh**: Data reloads every time the popover opens (via `.task` modifier)
+- **Server state**: API response cached in memory for 60 seconds (`cachedData` in ViewModel)
+- **Client state**: Single `@Observable` view model with tri-state enum (loading/loaded/error)
+- **Data flow**: `ContentView.task` -> `UsageViewModel.loadUsage()` -> cache check -> `KeychainReader` -> `AnthropicAPIClient` -> API -> parse headers
+- **Refresh**: Data reloads every time the popover opens (via `.task`), but serves cache if <60s old
 
 ---
 
 ## Verification Checklist
 
 ### Per-Component Checks
-- [ ] Menu bar icon appears (bolt.fill)
-- [ ] No dock icon (LSUIElement=true in Info.plist)
-- [ ] Popover opens on icon click
-- [ ] Loading spinner shows while parsing files
-- [ ] 5-hour window usage displays correctly with per-model breakdown
-- [ ] 7-day window usage displays correctly with per-model breakdown
-- [ ] Token counts are formatted for readability (e.g., "12.3K")
-- [ ] Error state shows when no data found or files unreadable
+- [ ] Keychain reader successfully reads OAuth token
+- [ ] Keychain reader shows helpful error when not logged in
+- [ ] API call succeeds and returns rate limit headers
+- [ ] 5h utilization parsed and displayed as progress bar
+- [ ] 7d utilization parsed and displayed as progress bar
+- [ ] Overage window displayed when present in headers
+- [ ] Reset times formatted correctly with timezone
+- [ ] Progress bars use system accent color
+- [ ] Progress bars render correctly at 0%, 50%, 100%
+- [ ] 60-second cache prevents redundant API calls
+- [ ] Error state shows when token expired (401)
+- [ ] Error state shows when no network
 - [ ] "Try Again" button works in error state
 - [ ] Quit button terminates the app
-- [ ] Popover dismisses when clicking outside (`.transient` behavior)
-- [ ] Works in both light and dark mode (system colors)
+- [ ] Works in both light and dark mode
+- [ ] Old JSONL code fully removed (no dead code)
 
 ### Unit Tests
-- [ ] JSONL parser correctly extracts usage from valid lines
-- [ ] JSONL parser handles malformed lines gracefully (skip, don't crash)
-- [ ] JSONL parser handles empty files
-- [ ] Time window aggregation correctly filters by timestamp
-- [ ] Per-model grouping works with multiple models
-- [ ] Token formatting produces expected strings
+- [ ] Header parsing extracts 5h and 7d utilization correctly
+- [ ] Header parsing handles missing headers gracefully
+- [ ] Header parsing handles overage headers
+- [ ] Keychain JSON decoding extracts access token
+- [ ] Keychain JSON decoding handles malformed JSON
+- [ ] RateLimitWindow reset description formats correctly (same day vs future day)
+- [ ] Cache validity check works at boundary (59s valid, 61s stale)
 
 ### Commands
 ```bash
@@ -345,6 +486,9 @@ swift test
 
 # Run
 open ClaudeUsage.app
+
+# Verify Keychain entry exists
+security find-generic-password -s "Claude Code-credentials" -w
 ```
 
 ---
@@ -352,42 +496,49 @@ open ClaudeUsage.app
 ## Edge Cases
 | Scenario | Handling |
 |----------|----------|
-| No `~/.claude/projects/` directory | Show error: "Claude Code data directory not found" |
-| Directory exists but no JSONL files | Show error: "No usage data found" |
-| JSONL files exist but no recent data | Show zero usage for both windows |
-| Malformed JSONL lines | Skip silently, parse what we can |
-| Very large JSONL files | Pre-filter by file modification date; read line-by-line (not load entire file into memory) |
-| Unknown model ID in JSONL | Display raw model ID string |
-| Popover opened while already loading | `.task` handles this — SwiftUI cancels previous task |
-| Permissions error reading files | Show error: "Cannot read Claude Code data — check permissions" |
+| Not logged into Claude Code | Show error: "Claude Code credentials not found in Keychain. Please log in to Claude Code first." |
+| OAuth token expired | API returns 401 -> show error: "OAuth token expired — please re-login to Claude Code" |
+| No internet connection | URLSession throws -> show error: "No internet connection" |
+| API rate limited (429) | Show error: "Rate limited — try again in a moment" |
+| API server error (5xx) | Show error: "Anthropic API error — try again later" |
+| Keychain access denied | Security framework returns errSecAuthFailed -> show access denied error |
+| No 5h/7d headers in response | Show empty state or only the windows that are present |
+| Utilization > 100% | Display percentage as-is in text, but clamp bar width to 100% |
+| Overage window not present | Simply don't show an overage bar (only show windows that exist) |
+| Unknown rate limit headers | Log for debugging, don't display (helps future discovery) |
+| Cache stale after 60s | Fetch fresh on next popover open |
+| App restarted | Cache cleared, fresh fetch on first open |
+| Keychain JSON missing accessToken | Show error: "OAuth token not found in Claude Code credentials." |
 
 ---
 
 ## Implementation Order
-1. **P0 — M1: App Shell and Data Layer**
-   - P0-1: Create Package.swift, Info.plist, build.sh, ClaudeUsageApp.swift (menu bar icon appears)
-   - P0-2: Implement UsageModels.swift, JSONLParser.swift, Constants.swift, UsageViewModel.swift (data pipeline works)
 
-2. **P0 — M2: Dropdown UI**
-   - P0-3: ContentView.swift with loading state (spinner shows on open)
-   - P0-4: UsageDataView subview (5-hour + 7-day display with per-model breakdown)
-   - P0-5: ErrorView subview (error message + retry button)
-   - P0-6: Quit button with divider
+### M4: Keychain Auth & Rate Limit API (depends: M3)
+1. **P2-1**: `KeychainReader.swift` — Security framework Keychain access
+2. **P2-2**: `AnthropicAPIClient.swift` — API call + header parsing
+3. **P2-3**: `RateLimitModels.swift` — data types + updated `UsageViewModel.swift` with cache
 
-3. **P1 — M3: Polish and Distribution**
-   - P1-7: Dark/light mode testing, popover behavior, icon refinement
-   - P1-8: build.sh produces .app bundle, ad-hoc signing
+### M5: Progress Bar UI Redesign (depends: M4)
+4. **P2-4**: `RateLimitBarView.swift` — progress bar component
+5. **P2-5**: Update `ContentView.swift` — replace token tables with progress bars
+6. **P2-6**: Delete `JSONLParser.swift`, `UsageAggregator.swift`, `UsageModels.swift`, old tests, clean up `Constants.swift`
 
 ---
 
 ## Notes for Implementing Agent
-- This is a greenfield Swift project — no existing code to reference
-- Use `@main` on the App struct, do NOT create a `main.swift` file (they conflict)
-- `MenuBarExtra` with `.menuBarExtraStyle(.window)` is the key API
-- JSONL files use snake_case keys — use `CodingKeys` enum for Swift's camelCase mapping
-- The `type` field in JSONL lines identifies message types — we only care about lines with a `usage` object
-- SF Symbol `bolt.fill` for the menu bar icon
-- No external dependencies — Foundation and SwiftUI only
+- This builds on an existing working app — read existing files before modifying
+- Use `@main` on the App struct, do NOT create a `main.swift` file
+- `MenuBarExtra` with `.menuBarExtraStyle(.window)` is the key API (unchanged)
+- Security framework: `import Security`, use `SecItemCopyMatching` with `kSecAttrService`
+- The Keychain service name has a space: `"Claude Code-credentials"` (not a typo)
+- The stored JSON nests the token: `claudeAiOauth.accessToken`
+- URLSession response gives headers via `(response as? HTTPURLResponse)?.allHeaderFields`
+- Header keys may be case-insensitive depending on the HTTP library — normalize to lowercase before matching
+- Utilization headers are strings like "0.39" — parse with `Double()` then multiply by 100
+- Reset headers are strings like "1711800000" — parse with `TimeInterval()` then `Date(timeIntervalSince1970:)`
 - Build with `swift build -c release`, then wrap binary in .app bundle
-- Test JSONL parsing with mock data files in Tests/
+- SF Symbol `bolt.fill` for the menu bar icon (unchanged)
+- No external dependencies — Foundation, SwiftUI, and Security only
 - Skills to load: none needed (pure Swift, no web frameworks)
+- Verify Keychain access works with: `security find-generic-password -s "Claude Code-credentials" -w`

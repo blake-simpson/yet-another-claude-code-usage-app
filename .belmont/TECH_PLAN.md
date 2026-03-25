@@ -1,59 +1,58 @@
 # Technical Plan: Claude Code Usage Menu Bar App
 
 ## Overview
-A lightweight macOS menu bar app built in Swift using SwiftUI's `MenuBarExtra`. It parses local Claude Code JSONL session files to display token usage in a 5-hour rolling window and 7-day period, with per-model breakdown. No external dependencies, no API keys required.
+A lightweight macOS menu bar app built in Swift using SwiftUI's `MenuBarExtra`. Phase 1 parsed local JSONL session files for raw token counts. Phase 2 replaces this with Anthropic API calls to fetch server-side rate limit utilization percentages, displayed as progress bars matching the Claude Code `/usage` view.
 
 ## Stack & Tooling
 | Category | Choice | Rationale |
 |----------|--------|-----------|
 | Language | Swift 5.9+ | Native macOS, user preference, no bridging overhead |
-| UI Framework | SwiftUI (MenuBarExtra) | Simplest menu bar app approach, macOS 13+ |
+| UI Framework | SwiftUI (MenuBarExtra) | Simplest menu bar app approach, macOS 14+ |
 | Build System | Swift Package Manager | No Xcode project files needed, CLI-friendly |
 | Bundling | Shell script (.app wrapper) | SPM builds a binary; shell script wraps it in .app bundle with Info.plist |
 | Deployment | Local only | Personal use, ad-hoc signing, no App Store |
 | Testing | Swift Testing / XCTest | Built-in, no external test dependencies |
 | Icons | SF Symbols | Built into macOS, zero custom assets needed |
+| Networking | URLSession | Built-in, no external HTTP libraries needed |
+| Auth | macOS Security framework | SecItemCopyMatching for Keychain access |
 
 ## Project Structure
 ```
 claude-code-usage-app/
-├── Package.swift                  # SPM manifest, macOS 13+ target
+├── Package.swift                  # SPM manifest, macOS 14+ target
 ├── Info.plist                     # LSUIElement=true, bundle metadata
 ├── build.sh                       # Build + bundle into .app
 ├── Sources/
 │   └── ClaudeUsage/
 │       ├── ClaudeUsageApp.swift   # @main App with MenuBarExtra
-│       ├── ContentView.swift      # Main popover content (usage display)
-│       ├── UsageViewModel.swift   # Data loading + aggregation logic
-│       ├── JSONLParser.swift      # Parse ~/.claude JSONL session files
-│       ├── UsageModels.swift      # Data types (TokenUsage, SessionData, etc.)
-│       └── Constants.swift        # Plan limits, pricing, file paths
+│       ├── ContentView.swift      # Main popover content (progress bars)
+│       ├── RateLimitBarView.swift # Reusable progress bar component
+│       ├── UsageViewModel.swift   # Data loading via API + caching
+│       ├── AnthropicAPIClient.swift # API call + header parsing
+│       ├── KeychainReader.swift   # Read OAuth token from macOS Keychain
+│       ├── RateLimitModels.swift  # RateLimitData, RateLimitWindow types
+│       └── Constants.swift        # API endpoints, cache duration
 ├── Tests/
 │   └── ClaudeUsageTests/
-│       ├── JSONLParserTests.swift
-│       └── UsageAggregationTests.swift
+│       ├── RateLimitParsingTests.swift
+│       └── KeychainReaderTests.swift
 └── .belmont/                      # Planning files
 ```
 
 ## Architecture Decisions
 
 ### Rendering Strategy
-Pure SwiftUI with `MenuBarExtra(.window)` style. No AppKit boilerplate. The `@main` attribute on the SwiftUI `App` struct handles the entry point — no `main.swift` file.
+Pure SwiftUI with `MenuBarExtra(.window)` style. No AppKit boilerplate. The `@main` attribute on the SwiftUI `App` struct handles the entry point.
 
 ### Data Fetching
-Parse local JSONL files directly from `~/.claude/projects/`. Each assistant message in a JSONL file contains a `usage` object with token counts. Files are read on-demand when the popover opens (no background polling).
+**Phase 2 approach (current):** Make a minimal API call to `POST /v1/messages` with Haiku model and `max_tokens: 1`. Parse rate limit utilization from `anthropic-ratelimit-unified-*` response headers. This matches how Claude Code itself fetches usage data.
 
-**File discovery:**
-1. Scan `~/.claude/projects/` for subdirectories
-2. Within each project dir, find `*.jsonl` files
-3. For 5-hour window: only parse files modified in the last 5 hours
-4. For 7-day window: only parse files modified in the last 7 days
-5. Filter messages by timestamp within the exact window
+**Authentication:** Read OAuth token from macOS Keychain (service: `Claude Code-credentials`) using Security framework (`SecItemCopyMatching`).
 
-**Performance optimization:** Use file modification dates to skip old files before parsing. For large histories, this avoids reading thousands of files.
+**Caching:** Cache the API response for 60 seconds. If the popover is closed and reopened within 60s, reuse the cached data instead of making a new API call.
 
 ### State Management
-Single `@Observable` view model (`UsageViewModel`) holds loading state, usage data, and errors. SwiftUI's built-in observation handles reactivity. No external state management libraries.
+Single `@Observable` view model (`UsageViewModel`) holds loading state, rate limit data, and errors. SwiftUI's built-in observation handles reactivity. No external state management libraries.
 
 ### Routing
 N/A — single-view app (popover only).
@@ -63,23 +62,24 @@ Not applicable — personal use, English only.
 
 ## Coding Conventions
 - **File naming**: PascalCase for Swift files (Swift convention)
-- **Imports**: Foundation and SwiftUI only (no external dependencies)
+- **Imports**: Foundation, SwiftUI, and Security only (no external dependencies)
 - **Component patterns**: SwiftUI views with extracted subviews for readability
 - **Error handling**: Swift `do/catch` with typed errors, displayed in UI as user-friendly messages
 - **Formatting**: Standard Swift formatting, 4-space indentation
 
 ## Testing Strategy
-- **Unit**: Swift Testing framework for JSONL parsing logic and usage aggregation (the core logic)
-- **Integration**: Not needed (single-process app, no external services)
+- **Unit**: Swift Testing framework for header parsing logic, Keychain JSON decoding, and data model construction
+- **Integration**: Not needed (single-process app)
 - **E2E**: Not applicable (native macOS app, Playwright not relevant)
 - **E2E Readiness**: Playwright not configured and not applicable for this project
+- **Note**: `swift test` requires full Xcode installed (not just Command Line Tools)
 
 ## Security Baseline
-- App reads only from `~/.claude/` directory (local files, no network)
-- No API keys stored or transmitted
-- No network requests
-- Ad-hoc code signing for local use
+- OAuth token read from Keychain via Security framework (encrypted at rest by macOS)
+- Token sent only to `api.anthropic.com` over HTTPS
+- No token stored in memory longer than the API call duration
 - No user input beyond clicking the menu bar icon
+- Ad-hoc code signing for local use
 
 ## CI/CD Pipeline
 Not applicable — personal local build only. `build.sh` handles build + bundling.
@@ -90,15 +90,23 @@ Not applicable — personal local build only. `build.sh` handles build + bundlin
 - **Install**: Drag to `/Applications` or run from build output
 
 ## Shared Patterns
-- JSONL line parsing: read file line-by-line, decode each line as JSON, extract `usage` object
-- Time window filtering: reusable function that takes a duration and returns aggregated usage within that window
-- Number formatting: consistent token count formatting (e.g., "12.3K tokens") across all displays
+- **State machine pattern**: ViewModel uses tri-state enum (loading/loaded/error) for all async operations
+- **Number formatting**: Percentage display with "X% used" format
+- **Relative time formatting**: Reset times shown as "Resets [time] ([timezone])"
+- **Keychain access**: Security framework with graceful error handling for missing/expired tokens
 
 ## Decision Log
 | Date | Decision | Context | Alternatives Considered |
 |------|----------|---------|------------------------|
-| 2026-03-24 | Local JSONL parsing for data | All existing tools use this approach, no API key needed | Anthropic Admin API (requires org key), ccusage CLI (requires Node.js) |
-| 2026-03-24 | Swift + SwiftUI MenuBarExtra | Simplest native approach, user preference for Swift | Electron/Tauri (heavier), AppKit NSStatusItem (more boilerplate) |
-| 2026-03-24 | SPM + shell script bundling | No Xcode project files, CLI-friendly build | Xcode project (unnecessary complexity), xcodebuild (finicky with SPM) |
-| 2026-03-24 | SF Symbols for icons | Built into macOS, no custom assets | Custom PNG icons (user has no graphics access) |
-| 2026-03-24 | No external dependencies | Keeps build simple, Foundation has everything needed | ccusage npm package, Alamofire, etc. |
+| 2026-03-24 | Local JSONL parsing for Phase 1 | Quick MVP, no API key needed | Anthropic Admin API, ccusage CLI |
+| 2026-03-24 | Swift + SwiftUI MenuBarExtra | Simplest native approach | Electron/Tauri, AppKit NSStatusItem |
+| 2026-03-24 | SPM + shell script bundling | No Xcode project files, CLI-friendly | Xcode project, xcodebuild |
+| 2026-03-24 | SF Symbols for icons | Built into macOS, no custom assets | Custom PNG icons |
+| 2026-03-24 | No external dependencies | Keeps build simple | ccusage npm, Alamofire |
+| 2026-03-25 | API-based rate limit display (Phase 2) | Raw token counts are not useful; users need percentage of usage windows | Keep JSONL approach, hybrid |
+| 2026-03-25 | Security framework for Keychain | Native Swift API, cleaner than CLI | `security` CLI subprocess, try-framework-then-CLI |
+| 2026-03-25 | 60-second response cache | Avoids redundant API calls on quick re-opens | Always fresh (more calls), no cache |
+| 2026-03-25 | System accent color for progress bars | Adapts to user macOS preferences automatically | Lavender/purple (match /usage), Claude orange |
+| 2026-03-25 | No color thresholds on bars | Keep it simple, single color at all levels | Yellow at 80%/red at 95%, gradual shift |
+| 2026-03-25 | Remove JSONL code completely in Phase 2 | Raw token counts are not useful; clean break | Keep as offline fallback |
+| 2026-03-25 | Silent data display (no "last updated") | Keep UI clean and focused on usage bars | Show "Updated Xs ago" timestamp |
