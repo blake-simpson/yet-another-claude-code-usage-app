@@ -13,4 +13,6 @@ enum Constants {
         "claude-sonnet-4-6": "Sonnet 4.6",
         "claude-haiku-4-5": "Haiku 4.5",
     ]
+
+    static let keychainService = "Claude Code-credentials"
 }
