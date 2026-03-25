@@ -4,14 +4,17 @@ struct ContentView: View {
     let viewModel: UsageViewModel
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Claude Code Usage")
+                .font(.headline)
+
             switch viewModel.state {
             case .loading:
                 ProgressView("Loading usage data...")
                     .padding()
             case .loaded(let usage):
                 Text("Usage data loaded")
-                    .font(.headline)
+                    .font(.caption)
                 Text("Total input: \(usage.fiveHourWindow.totalInput) tokens")
                     .font(.caption)
             case .error(let message):
@@ -27,7 +30,7 @@ struct ContentView: View {
             }
         }
         .padding()
-        .frame(minWidth: 280)
+        .frame(width: 360)
         .task {
             await viewModel.loadUsage()
         }
