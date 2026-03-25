@@ -15,9 +15,9 @@ struct ContentView: View {
             case .loaded(let usage):
                 UsageDataView(usage: usage)
             case .error(let message):
-                Text("Error: \(message)")
-                    .foregroundColor(.red)
-                    .padding()
+                ErrorView(message: message) {
+                    Task { await viewModel.loadUsage() }
+                }
             }
 
             Divider()
@@ -87,5 +87,26 @@ struct WindowUsageSection: View {
             return String(format: "%.1fK tokens", k)
         }
         return "\(count) tokens"
+    }
+}
+
+struct ErrorView: View {
+    let message: String
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.largeTitle)
+                .foregroundStyle(.orange)
+
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+
+            Button("Try Again", action: onRetry)
+        }
+        .padding()
     }
 }
