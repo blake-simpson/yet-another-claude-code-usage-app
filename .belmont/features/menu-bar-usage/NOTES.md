@@ -13,6 +13,9 @@
 
 ## Polish
 
+### Deferred from verification [2026-03-25]
+- P1-M1-FWLUP-2: Throw noUsageData error when no data found — when directory exists but contains no JSONL files, show "No usage data found" error instead of loaded state with zero values (UsageViewModel.loadUsage)
+
 ### From verification 2026-03-24
 - TECH_PLAN Constants example uses date-suffixed model IDs but code correctly uses shorter form. TECH_PLAN is stale on this point.
 - Real JSONL usage objects contain additional fields (`service_tier`, `inference_geo`, ephemeral cache fields) not captured. Safely ignored but may be useful later.

@@ -263,17 +263,3 @@ Deduplicate messages by `message.id`, keeping only the final entry (the one with
 2. Verify only the final entry per message ID is counted
 3. Compare token totals against manual calculation
 
-### P1-M1-FWLUP-2: Throw noUsageData error when no data found 🔵
-**Severity**: WARNING
-**Source**: verification-agent
-
-**Task Description**:
-`JSONLParserError.noUsageData` is defined but never thrown. When the directory exists but contains no JSONL files or no recent data, the parser returns an empty array and shows a loaded state with zero values instead of the "No usage data found" error specified in the TECH_PLAN edge cases.
-
-**Solution**:
-In `UsageViewModel.loadUsage()`, after parsing returns an empty array, throw or set the `.error("No usage data found")` state instead of showing `.loaded` with zero values.
-
-**Verification**:
-1. Run app with no JSONL files in the Claude data directory
-2. Verify error message "No usage data found" is displayed
-3. Verify "Try Again" button works from this state
