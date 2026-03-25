@@ -13,7 +13,11 @@ struct ContentView: View {
                 ProgressView("Loading usage data...")
                     .padding()
             case .loaded(let data):
-                RateLimitDataView(data: data)
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(data.windows) { window in
+                        RateLimitBarView(window: window)
+                    }
+                }
             case .error(let message):
                 ErrorView(message: message) {
                     Task { await viewModel.loadUsage() }
@@ -34,32 +38,6 @@ struct ContentView: View {
     }
 }
 
-struct RateLimitDataView: View {
-    let data: RateLimitData
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(data.windows) { window in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(window.displayName)
-                        .font(.subheadline)
-                        .bold()
-                    HStack {
-                        Text(String(format: "%.0f%% used", window.utilization))
-                            .font(.caption)
-                            .monospaced()
-                    }
-                    Text(window.resetDescription)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                if window.id != data.windows.last?.id {
-                    Divider()
-                }
-            }
-        }
-    }
-}
 
 struct ErrorView: View {
     let message: String
