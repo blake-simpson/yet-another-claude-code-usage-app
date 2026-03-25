@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "belmont sync --root . 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

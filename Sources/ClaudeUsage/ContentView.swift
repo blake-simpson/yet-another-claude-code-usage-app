@@ -11,6 +11,7 @@ struct ContentView: View {
             switch viewModel.state {
             case .loading:
                 ProgressView("Loading usage data...")
+                    .frame(maxWidth: .infinity)
                     .padding()
             case .loaded(let data):
                 VStack(alignment: .leading, spacing: 16) {
